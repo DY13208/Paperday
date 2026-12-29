@@ -1,0 +1,7 @@
+Speaker diarization using sherpa-onnx
+https://k2-fsa.github.io/sherpa/onnx/speaker-diarization/models.html
+Segmentation: pyannote/segmentation-3.0 (see pyannote-LICENSE.txt)
+https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-segmentation-models/sherpa-onnx-pyannote-segmentation-3-0.tar.bz2
+Speaker embeddings: 3D-Speaker ERes2Net base, Chinese, 16 kHz
+https://github.com/modelscope/3D-Speaker
+https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/3dspeaker_speech_eres2net_base_sv_zh-cn_3dspeaker_16k.onnx

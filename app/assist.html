@@ -1,0 +1,26 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self';style-src 'self' 'unsafe-inline'">
+<title>Paperday</title><link rel="stylesheet" href="assist.css"></head>
+<body><main>
+<header><img src="brand-mark.png" alt=""><strong>Paperday</strong><div id="modes" hidden><button id="task">待办</button><button id="note">便签</button></div><span id="count"></span><button id="close" aria-label="关闭"></button></header>
+<section id="quick" hidden>
+<textarea maxlength="500" placeholder="记一件待办…" aria-label="快速记录"></textarea>
+<div class="intent" hidden><span></span><button id="literal">保留原文</button></div>
+<div id="controls">
+<button id="category" aria-label="分类"></button>
+<button id="dateBtn" aria-label="设置日期"></button>
+<button id="timeBtn" aria-label="设置提醒"></button>
+<button id="repeatBtn" aria-label="设置重复"></button>
+</div>
+<div id="categories" hidden></div>
+<div id="schedule" hidden>
+<div class="line"><label for="day">日期</label><input type="date" id="day" min="0001-01-01" max="9999-12-31"><button id="today">今天</button><button id="tomorrow">明天</button><button id="reset" title="清除日期、提醒和重复">清空</button></div>
+<div class="line"><label for="time">提醒</label><input type="time" id="time"><button data-time="09:00">09:00</button><button data-time="18:00">18:00</button><button data-time="">不提醒</button></div>
+<div class="line" id="leadRow" hidden><label for="lead">提前</label><select id="lead"><option value="0">仅准时提醒</option><option value="5">5 分钟</option><option value="10">10 分钟</option><option value="15">15 分钟</option><option value="30">30 分钟</option><option value="60">1 小时</option><option value="120">2 小时</option><option value="1440">1 天</option></select></div>
+<div class="line"><span>重复</span><div id="periods"></div></div>
+</div>
+<div id="notice" role="status" hidden></div>
+<footer><span>Shift + Enter 换行</span><button id="save" class="solid">保存</button></footer>
+</section>
+<section id="bubble" hidden><div id="subject"></div><footer><button id="later">10 分钟后</button><button class="solid" id="done">完成</button></footer></section>
+</main><script src="task-language.js"></script><script src="icons.js"></script><script src="assist-panel.js"></script><script src="quick.js"></script></body></html>

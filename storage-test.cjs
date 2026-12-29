@@ -1,0 +1,112 @@
+const {_electron}=require('playwright-core'),fs=require('fs'),path=require('path'),assert=require('node:assert/strict')
+;(async()=>{
+ const dir=fs.mkdtempSync(path.resolve('build/safety-'))
+ const app=await _electron.launch({executablePath:path.resolve('dist/Paperday/Paperday.exe'),args:['--user-data-dir='+dir]})
+ try{
+ const p=await app.firstWindow()
+ p.setDefaultTimeout(3800)
+ p.on('pageerror',e=>console.log('error',e.message))
+ const click=t=>p.locator('[title="'+t+'"]').first().click()
+ const wait=ms=>p.waitForTimeout(ms)
+ const menu=async t=>{await click('工具菜单');await click('数据管理');await click(t);await wait(460)}
+ const shot=async n=>{await wait(450);await p.screenshot({path:'build/safe-'+n+'.png',scale:'css'})}
+ await p.waitForSelector('form textarea')
+ await p.evaluate(()=>{db.tasks[0].text='要恢复的待办';save();render()})
+ await wait(250)
+ const files=await p.evaluate(()=>desktop.storage('list'))
+ assert.equal(files.length,2)
+ const raw=JSON.parse(fs.readFileSync(path.join(dir,'daily-backups',files[1].name),'utf8'))
+ assert.equal(raw.tasks[0].text,'要恢复的待办')
+ assert(!raw.bin)
+ await click('更多操作');await click('删除')
+ await click('便签');await p.locator('.copy').first().click();await click('删除便签')
+ await menu('回收站')
+ await shot('trash')
+ assert.equal(await p.locator('.library-row').count(),2)
+ await click('恢复')
+ await p.waitForFunction(()=>db.notes.length===1)
+ await click('恢复')
+ await p.waitForFunction(()=>db.tasks.length===5)
+ await click('完成');await wait(380)
+ await p.evaluate(()=>{db.tasks.shift();db.tasks.unshift({text:'新任务',g:0,s:0});save();go(0)})
+ await menu('自动备份')
+ await shot('backups')
+ const merge=p.locator('.library-row').last().locator('button')
+ await merge.click();await merge.click()
+ await p.waitForFunction(()=>db.tasks.length===6,null,{timeout:2500})
+ assert.deepEqual(await p.evaluate(()=>db.tasks.map(t=>t.text).filter(t=>['新任务','要恢复的待办'].includes(t))),['新任务','要恢复的待办'])
+ await merge.click();await merge.click();await wait(200)
+ assert.equal(await p.evaluate(()=>db.tasks.length),6)
+ await click('完成');await wait(380)
+ await p.evaluate(async()=>{
+  const req=indexedDB.open('paperday-meetings',1)
+  await new Promise((resolve,reject)=>{
+   req.onsuccess=()=>{
+    const tx=req.result.transaction(['sessions','chunks'],'readwrite')
+    const audio=new Blob(['test-chunk'],{type:'audio/webm'})
+    tx.objectStore('sessions').put({id:'sample',name:'本机测试录音',duration:3500,kind:'voice',type:audio.type,created:Date.now(),complete:true,size:audio.size},'sample')
+    tx.objectStore('chunks').put(audio,['sample',0])
+    tx.oncomplete=resolve;tx.onerror=reject
+   }
+  })
+  await meeting.open('sample')
+ })
+ await click('删除录制');await click('删除录制')
+ await p.waitForFunction(async()=> (await meeting.trashed()).length===1)
+ await p.evaluate(()=>meeting.closePanel())
+ await menu('回收站');await click('恢复');await wait(300)
+ await click('完成');await wait(400)
+ await p.evaluate(()=>meeting.open('sample'))
+ await p.waitForSelector('.playback',{state:'attached'})
+ assert.equal(await p.evaluate(async()=>new Promise(resolve=>{
+   const req=indexedDB.open('paperday-meetings',1)
+   req.onsuccess=()=>{
+    const read=req.result.transaction('chunks').objectStore('chunks').get(['sample',0])
+    read.onsuccess=()=>resolve(read.result.text())
+   }
+ })),'test-chunk')
+ await p.evaluate(()=>meeting.closePanel())
+ console.log('PASS recording restoration preserves media bytes')
+ await app.evaluate(({app,shell})=>{
+  global.startup={openAtLogin:false}
+  app.getLoginItemSettings=()=>global.startup
+  app.setLoginItemSettings=opts=>{global.startup=opts}
+  global.beeps=0;shell.beep=()=>global.beeps++
+ })
+ await click('工具菜单');await click('启动与提醒')
+ await p.getByLabel('登录系统时启动').check()
+ await p.getByLabel('提醒时播放系统提示音').check()
+ await shot('settings')
+ await p.fill('input[type=number]','18')
+ await click('保存设置');await wait(420)
+ assert.equal(await p.evaluate(()=>localStorage.getItem('alarm-delay')),'18')
+ assert(await app.evaluate(()=>global.startup.openAtLogin))
+ await p.evaluate(()=>{
+  const d=new Date(Date.now()+180000)
+  Object.assign(db.tasks[0],{day:dayKey(d),time:d.toTimeString().slice(0,5),lead:10})
+  save()
+ })
+ await wait(760)
+ const b=app.windows().find(w=>w.url().includes('kind=bubble'))
+ assert(b)
+ assert.equal(await b.textContent('strong'),'提前提醒')
+ assert.equal(await b.textContent('#later'),'18 分钟后')
+ await b.click('#close')
+ await p.waitForFunction(()=>db.tasks[0].preAlerted)
+ await p.evaluate(()=>{db.tasks[0].time='00:00';db.tasks[0].day=dayKey(new Date());save()})
+ await wait(420)
+ assert.equal(await b.textContent('strong'),'待办提醒')
+ assert.equal(await app.evaluate(()=>global.beeps),2)
+ await b.click('#close')
+ await p.evaluate(()=>{
+  const t=db.tasks[0]
+  db.bin.push({kind:'tasks',item:{...t,text:'到期删除'},at:Date.now()-31*86400000,index:0})
+  localStorage.setItem('boot-pet','on')
+  save()
+ })
+ await p.reload()
+ await p.waitForSelector('.folded')
+ assert.equal(await p.evaluate(()=>db.bin.length),0)
+ console.log('PASS trash, 30 day expiry, daily backups, merge, alert timing, pet startup')
+ }finally{await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().forEach(w=>w.destroy())).catch(()=>{});await app.close()}
+})().catch(e=>{console.error(e.stack.slice(0,550));process.exitCode=1})

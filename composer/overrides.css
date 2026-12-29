@@ -1,0 +1,72 @@
+#composer{display:block;border:none;box-shadow:none;padding:0;background:none;border-radius:16px;font-family:"PingFang SC","Microsoft YaHei UI",sans-serif;line-height:1.5}
+#composer :where(*){border-width:0;border-style:solid}
+#composer textarea{background-image:none;display:block;margin:0;height:104px;transition:height .18s ease,min-height .18s ease;white-space:pre-wrap;overflow-wrap:anywhere}
+#composer textarea,#composer .compose-root [aria-hidden=true]{font-family:inherit}
+#composer .compact textarea{height:50px;min-height:50px;padding-block:13px;white-space:pre;overflow:hidden;cursor:text}
+#composer .compact .compose-actions{display:none}
+#composer .compact .compose-root{cursor:text}
+#composer .compact .compose-root:after{content:"";position:absolute;right:19px;top:19px;width:12px;height:12px;pointer-events:none;background:linear-gradient(#90939d,#90939d) center/100% 1.5px no-repeat,linear-gradient(#90939d,#90939d) center/1.5px 100% no-repeat}
+#composer .compact textarea{padding-right:44px;text-overflow:ellipsis}
+#composer .compose-actions svg[width="14"]{width:14px;height:14px}
+#composer .compose-actions button span:has(kbd){display:inline-flex}
+#composer .compose-actions button:disabled{cursor:default}
+#composer .compose-scroll{scrollbar-width:none}
+#composer .compose-tools button{font-size:13px;font-weight:500;color:#62636c;padding:5px 6px;border-radius:8px;gap:7px}
+#composer .compose-tools button:hover{background:#82828e16}
+#composer .compose-tools svg{width:13px;height:13px}
+
+
+.light #composer .compose-tools button{color:#d4d4d8}
+
+.row .grow{white-space:pre-wrap}
+main:has(#composer .expanded) #toast{bottom:195px}
+@container(max-height:565px){
+ #composer .expanded textarea{min-height:68px;height:68px;padding-block:10px}
+ #composer .compose-actions{padding-block:6px}
+ main:has(#composer .expanded) #toast{bottom:145px}
+}
+@container(max-width:385px){
+ #composer .compose-actions button span:has(kbd){display:none}
+}
+@media(prefers-reduced-motion:reduce){#composer textarea{transition:none}}
+#composer .task-controls{display:flex;align-items:center;white-space:nowrap}
+#composer .task-schedule svg{width:16px;height:16px}
+#composer .task-schedule:has(span){color:#668ac0;gap:3px}
+@container(max-width:425px){#composer .compose-actions button span:has(kbd){display:none}}
+@container(max-width:375px){#composer .compose-actions .gap-3{gap:4px}#composer .compose-tools button{padding-inline:3px}#composer .compose-actions button.group{padding-inline:10px}}
+#composer .compose-tools .compose-category{
+ height:29px;gap:5px;padding:0 10px;background:var(--pastel);color:var(--ink);border-radius:10px;font-size:12px;font-weight:600
+}
+#composer .compose-category span{display:flex}
+#composer .compose-category svg{height:15px;width:15px;stroke-width:1.85}
+#composer .compose-tools .compose-category:is(:hover,[aria-expanded=true]){box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--tint) 36%,transparent)}
+#composer .task-controls{gap:5px}
+@container(max-width:375px){#composer .compose-tools .compose-category{padding-inline:7px}}
+#composer .compose-tools .compose-category .category-label{display:block;max-width:64px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@container(max-width:450px){#composer .compose-tools .compose-category .category-label{max-width:47px}}
+
+#composer .task-controls .cancel{flex:none;white-space:nowrap}
+@container(max-width:430px){#composer .task-controls:has(.cancel) .compose-category .category-label{max-width:40px}}
+@container(max-width:390px){#composer .task-controls:has(.cancel) .cancel{padding-inline:3px}#composer .task-controls:has(.cancel){gap:3px}}
+#composer .compose-tools .task-schedule:has(span){display:flex;align-items:center;background:#e8f0ff;color:#3565a9;gap:4px;padding:0 8px;height:29px;border-radius:10px;font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
+:is(.night,.light) #composer .compose-tools .task-schedule:has(span){background:#304562;color:#c2dcff}
+@container(max-width:480px){#composer .compose-actions:has(.task-schedule span) button span:has(kbd){display:none}}
+@container(max-width:405px){#composer .task-controls:has(.cancel):has(.task-schedule span) .compose-category .category-label{display:none}}
+
+#composer .task-alarm svg{width:16px;height:16px}
+#composer .compose-tools .task-alarm.enabled{background:#e6efff;color:#4577bc}
+@container(max-width:450px){#composer .task-controls:has(.task-schedule span):has(.cancel) .category-label{display:none}#composer .task-controls:has(.cancel) button{padding-inline:3px}#composer .task-controls{gap:2px}}
+#composer .compose-actions button.group{white-space:nowrap;flex:none}
+@container(max-width:445px){
+ #composer .task-controls .cancel{font-size:0;width:22px}
+ #composer .task-controls .cancel:before{content:'×';font:20px/1 Arial}
+ #composer .compose-actions:has(.task-schedule span) .category-label{display:none}
+ #composer .compose-actions button.group{padding-inline:9px}
+}
+.night #composer .compose-tools .task-alarm.enabled{background:#304562;color:#c2dcff}
+#composer .compact .intent{display:none}
+#composer .intent{display:flex;align-items:center;gap:5px;background:#eff5ff;border-radius:9px;color:#4e73ac;margin:0 10px 8px;padding:5px 8px;font-size:12px;line-height:18px}
+#composer .intent:before{content:'✦';font-size:14px}
+#composer .intent span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+#composer .intent button{flex:none;margin-left:auto;color:inherit;font:inherit;padding:1px 2px}
+:is(.light,.night) #composer .intent{background:#2d3f5a;color:#b5d2fd}

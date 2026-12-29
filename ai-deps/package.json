@@ -1,0 +1,9 @@
+{
+  "dependencies": {
+    "mediabunny": "^1.33.0",
+    "sherpa-onnx-darwin-arm64": "^1.12.23",
+    "sherpa-onnx-darwin-x64": "^1.12.23",
+    "sherpa-onnx-node": "^1.12.23",
+    "sherpa-onnx-win-x64": "^1.12.23"
+  }
+}

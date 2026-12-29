@@ -1,0 +1,39 @@
+const {contextBridge,ipcRenderer}=require('electron')
+contextBridge.exposeInMainWorld('desktop',{
+ dailyCopy:value=>ipcRenderer.send('daily-copy',value),
+ onBackupError:callback=>ipcRenderer.on('backup-error',callback),
+ storage:(action,arg)=>ipcRenderer.invoke('storage-settings',action,arg),
+ panel:(action,data)=>ipcRenderer.send('assist-panel',action,data),
+ captureKey:key=>ipcRenderer.invoke('capture-key',key),
+ onAssist:fn=>ipcRenderer.on('assist-event',(_,type,data)=>fn(type,data)),
+ paperFeedback:(id,text)=>ipcRenderer.send('paper-feedback',id,text),
+ syncNotes:(notes,source)=>ipcRenderer.send('sync-notes',notes,source),
+ onNote:fn=>{ipcRenderer.on('note-edit',(_,id,patch)=>fn(id,patch))},
+ onRecordingBusy:fn=>{ipcRenderer.on('record-busy',()=>fn())},
+ mini:data=>ipcRenderer.send('mini-state',data),
+ onMini:fn=>ipcRenderer.on('mini-action',(_,action)=>fn(action)),
+ diarize:samples=>ipcRenderer.invoke('meeting-asr',samples,true),
+ recognize:samples=>ipcRenderer.invoke('meeting-asr',samples),
+ saveMinutes:data=>ipcRenderer.invoke('minutes-save',data),
+ meetingKey:(action,config,token)=>ipcRenderer.invoke('meeting-key',action,config,token),
+ summarize:(config,text)=>ipcRenderer.invoke('meeting-model',config,text),
+ stopAI:()=>ipcRenderer.send('meeting-stop'),
+ capturePlatform:process.platform,
+ screenList:()=>ipcRenderer.invoke('screen-list'),
+ answerScreen:id=>ipcRenderer.send('screen-answer',id),
+ control:action=>ipcRenderer.send('control',action),
+ gesture:(action,x,y)=>ipcRenderer.send('gesture',action,x,y),
+ onPin:callback=>{ipcRenderer.on('pin-state',(_,value)=>callback(value))},
+ onFold:callback=>{ipcRenderer.on('folded',(_,value)=>callback(value))},
+ openPetMenu:dark=>ipcRenderer.send('pet-menu-open',dark),
+ onPetAction:callback=>ipcRenderer.on('pet-action',(_,action)=>callback(action)),
+ pets:{
+  listLocal:()=>ipcRenderer.invoke('pets:listLocal'),
+  loadSprite:slug=>ipcRenderer.invoke('pets:loadSprite',slug),
+  browseRemote:opts=>ipcRenderer.invoke('pets:browseRemote',opts),
+  fetchPreview:slug=>ipcRenderer.invoke('pets:fetchPreview',slug),
+  downloadRemote:slug=>ipcRenderer.invoke('pets:downloadRemote',slug),
+  removeLocal:slug=>ipcRenderer.invoke('pets:removeLocal',slug)
+ }
+})
+

@@ -1,0 +1,48 @@
+const {_electron,chromium}=require('playwright-core'),path=require('path'),fs=require('fs'),assert=require('node:assert/strict')
+const dir=fs.mkdtempSync(path.resolve('build/groups-')),web=process.argv.includes('--web')
+;(async()=>{
+const app=web?await chromium.launch({channel:'msedge'}):await _electron.launch({executablePath:path.resolve('dist/Paperday/Paperday.exe'),args:['--user-data-dir='+dir]})
+try{
+ const p=web?await app.newPage({viewport:{width:370,height:390}}):await app.firstWindow()
+ p.setDefaultTimeout(2300);const errors=[];p.on('pageerror',e=>errors.push(e.message))
+ if(web)await p.goto(require('url').pathToFileURL(path.resolve('dist/Paperday.html')).href)
+ const click=name=>p.getByRole('button',{name,exact:true}).first().click()
+ const shot=async name=>{await p.waitForTimeout(300);await p.screenshot({path:'build/'+name+'.png',scale:'css'})}
+ await click('便签')
+ await p.hover('.copy')
+ assert.equal(await p.locator('.copy').evaluate(e=>getComputedStyle(e).backgroundColor),'rgba(0, 0, 0, 0)')
+ if(!web)await shot('notes-hover')
+ await p.click('.copy');await p.hover('.notes-back')
+ assert.equal(await p.locator('.notes-back').evaluate(e=>getComputedStyle(e).backgroundColor),'rgba(0, 0, 0, 0)')
+ await click('待办')
+ await p.fill('form textarea','新品拍摄')
+ await click('分类：工作');await click('新建分类')
+ await p.fill('[aria-label="分类名称"]','摄影')
+ await p.locator('.cat-glyphs [title=相机]').click();await click('藤紫')
+ assert.equal(await p.locator('.cat-glyphs button').count(),48)
+ if(!web)await shot('category-create')
+ await click('创建并使用')
+ await p.waitForSelector('[aria-label="分类：摄影"]')
+ await click('添加待办')
+ await p.reload();await p.waitForSelector('.row')
+ const tag=p.locator('.row .tag').first()
+ assert.equal(await tag.innerText(),'摄影');await tag.click();await click('管理分类')
+ await p.fill('[aria-label="分类名称"]','工作');await click('保存分类');await p.waitForSelector('.cat-error:not(:empty)')
+ await p.fill('[aria-label="分类名称"]','外景拍摄');await click('保存分类')
+ assert.equal(await tag.innerText(),'外景拍摄')
+ await click('日历');await p.locator('.cal-cell:not(.blank)').first().click()
+ assert.equal(await p.locator('.cal-new select option').last().innerText(),'外景拍摄')
+ await click('关闭卡片');await p.waitForSelector('.calendar-modal',{state:'detached'})
+ await click('待办');await tag.click();await click('管理分类');await click('删除分类')
+ await p.locator('.cat-buttons .danger').click()
+ assert.equal(await tag.innerText(),'其他')
+ const legacy={tasks:[{text:'旧任务',g:2,s:0}],notes:[]}
+ const merged={categories:[{name:'客户',icon:'users',tone:3},{name:'学习',icon:'book-open',tone:0}],tasks:[{text:'联系客户',g:0,s:0},{text:'复习',g:1,s:0}],notes:[]}
+ for(const data of [legacy,merged]){
+  await p.setInputFiles('#file',{name:'import.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(data))})
+  await p.waitForSelector('text='+data.tasks[0].text)
+ }
+ assert.deepEqual((await p.locator('.tag').allInnerTexts()).slice(-3),['学习','客户','学习'])
+ assert.deepEqual(errors,[]);console.log('Categories passed')
+}finally{await app.close()}
+})()

@@ -1,0 +1,45 @@
+const {_electron,chromium}=require('playwright-core'),path=require('path'),fs=require('fs'),assert=require('node:assert/strict')
+const dir=fs.mkdtempSync(path.resolve('build/filter-')),web=process.argv.includes('--web')
+;(async()=>{
+ const app=web?await chromium.launch({channel:'msedge'}):await _electron.launch({executablePath:path.resolve('dist/Paperday/Paperday.exe'),args:['--user-data-dir='+dir]})
+ try{
+ const p=web?await app.newPage({viewport:{width:370,height:390}}):await app.firstWindow()
+ p.setDefaultTimeout(2600);const errors=[];p.on('pageerror',e=>errors.push(e.message))
+ const click=name=>p.getByRole('button',{name,exact:true}).first().click()
+ const shot=async n=>{await p.waitForTimeout(680);await p.screenshot({path:'build/'+n+(web?'-web':'')+'.png',scale:'css'})}
+ if(web)await p.goto(require('url').pathToFileURL(path.resolve('dist/Paperday.html')).href)
+ await click('筛选分类：全部');await shot('filters')
+ await p.click('#menu [title=生活]')
+ assert.equal(await p.locator('.row').count(),2)
+ assert.equal(await p.innerText('.filter-count'),'2')
+ await click('搜索');await p.fill('#bar input','阳台');assert.equal(await p.locator('.row').count(),1)
+ await click('退出搜索')
+ await click('筛选分类：生活');await p.click('#menu [title=全部]')
+ assert.equal(await p.locator('.row').count(),4)
+ let w
+ if(!web){
+  await click('便签');await click('贴到桌面');await p.waitForTimeout(420)
+  w=app.windows().find(w=>w!==p)
+  await w.waitForSelector('.sheet')
+ }
+ await click('日历')
+ await p.evaluate(()=>{db.tasks.forEach((t,i)=>t.day=dayKey(new Date(calendarMonth.getFullYear(),calendarMonth.getMonth(),[11,11,16,21,5][i])));save();showCalendar()})
+ assert.equal(await p.locator('[data-day$="-11"] .day-icons svg').count(),2)
+ await shot('calendar-icons')
+ await click('切换日历主题')
+ await p.waitForSelector('body.night')
+ if(w)await w.waitForSelector('body.night')
+ await shot('calendar-night')
+ await click('待办');await click('筛选分类：全部');await p.click('#menu [title=生活]')
+ await p.click('form textarea');await shot('night-filter')
+ await click('便签');await shot('night-paper')
+ if(w){await w.click('[title=收回便签]');await p.waitForSelector('[title=贴到桌面]')}
+ await p.reload()
+ await p.waitForSelector('body.night')
+ await p.waitForSelector('[aria-label="筛选分类：全部"]')
+ await click('工具菜单');await p.click('#menu [title=外观设置]');assert(await p.isChecked('#nightMode'))
+ await p.click('#nightMode')
+ assert.equal(await p.locator('body.night').count(),0)
+ assert.deepEqual(errors,[]);console.log('Filter/theme passed')
+ }finally{await app.close()}
+})()

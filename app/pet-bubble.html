@@ -1,0 +1,52 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
+<title>桌宠气泡</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;background:transparent;overflow:hidden}
+body{padding:10px;font:13px/1.45 "Segoe UI","PingFang SC","Microsoft YaHei UI",sans-serif;user-select:none;--bg:rgba(252,253,255,.94);--fg:#2c3e58;--mute:#6f829c;--line:rgba(196,210,230,.9);--soft:#eef3fb;--accent:#527ab1}
+body.night{--bg:rgba(31,41,57,.95);--fg:#e7eef9;--mute:#a3b6cf;--line:rgba(255,255,255,.13);--soft:#2a3850;--accent:#5f8fd0}
+button{font:inherit;border:0;cursor:pointer;color:inherit;background:none}
+#card{position:relative;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:16px;box-shadow:0 4px 9px rgba(22,40,70,.18);backdrop-filter:blur(16px);padding:11px 13px;animation:pop .26s cubic-bezier(.2,1.3,.4,1)}
+#card::before{content:'';position:absolute;width:11px;height:11px;background:var(--bg);border:1px solid var(--line);transform:rotate(45deg);z-index:-1;display:none}
+#card[data-side]{isolation:auto}
+body[data-side=right] #card::before{display:block;left:-6px;top:calc(var(--anchor) - 15px);border-right:0;border-top:0}
+body[data-side=left] #card::before{display:block;right:-6px;top:calc(var(--anchor) - 15px);border-left:0;border-bottom:0}
+body[data-side=above] #card::before{display:block;bottom:-6px;left:calc(var(--anchor) - 15px);border-left:0;border-top:0}
+body[data-side=below] #card::before{display:block;top:-6px;left:calc(var(--anchor) - 15px);border-right:0;border-bottom:0}
+@keyframes pop{from{opacity:0;transform:scale(.9)}}
+.speech{display:flex;gap:8px;align-items:center;font-size:13px;overflow-wrap:anywhere}
+.speech small{display:block;color:var(--mute);font-size:11px}
+.speech .ico{font-size:18px}
+#card[data-tone=level]{border-color:#e8b84a;box-shadow:0 0 0 2px rgba(245,196,80,.28),0 4px 9px rgba(22,40,70,.18)}
+.head{display:flex;align-items:center;gap:6px;color:var(--mute);font-size:11.5px}
+.head .grow{flex:1}
+.x{width:24px;height:24px;border-radius:7px;font-size:16px;line-height:1;color:var(--mute)}
+.x:hover{background:var(--soft)}
+.title{margin:6px 0 4px;font-size:14.5px;font-weight:650;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.meta{color:var(--mute);font-size:11.5px;display:flex;gap:6px;align-items:center}
+.tag{padding:1px 7px;border-radius:99px;background:#e4f0ff;color:#3567aa;font-weight:600;font-size:11px}
+.tag.late{background:#fde5e2;color:#c2463a}
+body.night .tag{background:#2b4161;color:#a9ccff}
+body.night .tag.late{background:#54292d;color:#ffaaa0}
+.actions{display:flex;gap:5px;margin-top:11px}
+.btn{height:30px;padding:0 8px;border-radius:9px;background:var(--soft);font-size:12.5px;font-weight:600;white-space:nowrap}
+.btn.primary{flex:1;background:var(--accent);color:#fff}
+.btn:hover,.btn:focus-visible{filter:brightness(1.08);outline:none}
+.dock-top{display:flex;gap:10px;align-items:center;margin:8px 0 10px}
+.target{flex:none;width:72px;height:76px;border-radius:14px;border:2px dashed var(--line);display:grid;place-items:center;background:var(--soft);transition:transform .15s,border-color .15s,background .15s}
+.target img{width:60px;height:64px;object-fit:contain}
+.target.over{border-color:var(--accent);background:rgba(82,122,177,.2);transform:scale(1.07)}
+.stats{flex:1;font-size:11.5px;color:var(--mute);display:grid;gap:5px}
+.stats strong{color:var(--fg);font-size:13px}
+.snacks{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+.snack{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 1px;border-radius:10px;background:var(--soft);touch-action:none;cursor:grab}
+.snack:hover,.snack:focus-visible{outline:2px solid rgba(82,122,177,.45)}
+.snack b{font-size:20px;line-height:1.1;font-weight:400}
+.snack span{font-size:10px;color:var(--mute);white-space:nowrap}
+.hint{margin-top:8px;color:var(--mute);font-size:11px;display:flex;align-items:center;justify-content:space-between;gap:6px}
+.hint .btn{height:24px;font-size:11.5px}
+.ghost{position:fixed;font-size:26px;pointer-events:none;transform:translate(-50%,-50%);z-index:5}
+@media(prefers-reduced-motion:reduce){#card{animation:none}}
+</style></head>
+<body><div id="card" role="status" aria-live="polite"></div><script src="pet-bubble.js"></script></body></html>

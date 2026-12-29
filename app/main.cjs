@@ -215,6 +215,7 @@ else app.whenReady().then(()=>{
  require('./screen-share.cjs')(win)
  require('./stickies.cjs')(win,fit,createGesture)
  require('./pets.cjs')(win)
+ require('./pet-bubble.cjs')(win,()=>!!expanded)
  win.webContents.on('render-process-gone',()=>{capturing=false})
  win.loadFile('index.html')
  createTray()

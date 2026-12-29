@@ -63,8 +63,20 @@
   clearTimeout(jumpReset);jumpReset=null
  }
 
+ let baseClip='idle'
+ const customClip=name=>sprite?.clips?.[name]
+ const restClip=()=>hovering&&baseClip==='idle'?'wave':baseClip
  function drawFrame(){
   if(!sprite||!ctx)return
+  const clip=customClip(animState)
+  if(clip){
+   const s=sprite,i=frame%clip.frames
+   const col=i%s.cols,row=clip.linear?Math.floor(i/s.cols)%s.rows:Math.min(clip.row,s.rows-1)
+   const k=Math.min(192/s.cellW,208/s.cellH),w=s.cellW*k,h=s.cellH*k
+   ctx.clearRect(0,0,192,208)
+   ctx.drawImage(s.img,col*s.cellW,row*s.cellH,s.cellW,s.cellH,(192-w)/2,208-h,w,h)
+   return
+  }
   const def=STATES[animState]||STATES.idle
   const row=Math.min(def.row,sprite.rows-1)
   const col=frame%Math.min(def.frames,sprite.cols)
@@ -76,10 +88,10 @@
   clearTimeout(timer);timer=null
   if(!sprite||!document.body.classList.contains('folded'))return
   drawFrame()
-  const def=STATES[animState]||STATES.idle
-  const delay=def.times[frame%def.times.length]||180
+  const def=STATES[animState]||STATES.idle,clip=customClip(animState)
+  const delay=clip?clip.ms:def.times[frame%def.times.length]||180
   timer=setTimeout(()=>{
-   frame=(frame+1)%Math.min(def.frames,sprite.cols)
+   frame=(frame+1)%(clip?clip.frames:Math.min(def.frames,sprite.cols))
    scheduleNext()
   },delay)
  }
@@ -96,25 +108,41 @@
   stopAnim()
   sprite=null;canvas=null;ctx=null
   activeName='默认纸猫'
-  pet.classList.remove('pet-sprite')
+  pet.classList.remove('pet-sprite','pet-image')
   stage.innerHTML=DEFAULT_SVG
   refreshTitle()
  }
 
  function renderSprite(img,meta){
   stopAnim()
-  const cols=8
-  const cellW=Math.max(1,Math.round(img.naturalWidth/cols))
-  const rows=Math.max(1,Math.round(img.naturalHeight/(cellW*208/192)))
-  const cellH=Math.max(1,Math.round(img.naturalHeight/rows))
-  sprite={img,cols,rows,cellW,cellH}
+  const lay=meta.layout
+  pet.classList.toggle('pet-image',lay?.kind==='image')
+  if(lay?.kind==='image'){
+   sprite=null;canvas=null;ctx=null
+   activeName=meta.displayName||meta.slug
+   img.className='pet-img';img.alt='';img.draggable=false
+   stage.replaceChildren(img)
+   pet.classList.add('pet-sprite')
+   refreshTitle()
+   return
+  }
+  const cols=lay?.cols||8
+  const cellW=lay?.frameWidth||Math.max(1,Math.round(img.naturalWidth/cols))
+  const rows=lay?.rows||Math.max(1,Math.round(img.naturalHeight/(cellW*208/192)))
+  const cellH=lay?.frameHeight||Math.max(1,Math.round(img.naturalHeight/rows))
+  sprite={img,cols,rows,cellW,cellH,meta,clips:{}}
+  if(lay){
+   const ms=1000/lay.fps,all=rows===1||meta.format==='sequence'||lay.frames!==cols*rows||!Object.keys(meta.animations||{}).length
+   for(const n of Object.keys(STATES))sprite.clips[n]=all?{linear:true,frames:lay.frames,ms}:{row:0,frames:Math.min(cols,lay.frames),ms}
+  }
+  for(const [n,a] of Object.entries(meta.animations||{}))if(a.row<rows)sprite.clips[n]={row:a.row,frames:Math.min(cols,a.frames),ms:1000/(a.fps||lay?.fps||7)}
   activeName=meta.displayName||meta.slug
   canvas=el('canvas','pet-canvas')
   canvas.width=192;canvas.height=208
   ctx=canvas.getContext('2d')
   stage.replaceChildren(canvas)
   pet.classList.add('pet-sprite')
-  animState=hovering?'wave':'idle'
+  animState=restClip()
   frame=0
   drawFrame()
   if(document.body.classList.contains('folded'))scheduleNext()
@@ -164,7 +192,7 @@
  function refreshTitle(){
   const count=db.tasks.filter(t=>t.s===0).length
   badge.textContent=count>99?'99+':count||'✓'
-  pet.title='展开 Paperday · '+activeName+' · '+count+' 项待办 · 可拖动 · 右键菜单'
+  pet.title='双击展开 Paperday · 单击互动 · '+activeName+' · '+count+' 项待办 · 可拖动 · 右键菜单'
   pet.setAttribute('aria-label',pet.title)
  }
 
@@ -194,7 +222,7 @@
   document.body.classList.toggle('folded',fold)
   if(fold){
    refreshTitle()
-   if(sprite){animState=hovering?'wave':'idle';frame=0;scheduleNext()}
+   if(sprite){animState=restClip();frame=0;scheduleNext()}
    pet.focus({preventScroll:true})
   }else{
    stopAnim()
@@ -210,6 +238,7 @@
  }
  native?.onFold(display)
  function petAction(action){
+  if(window.petInteract?.menuAction(action))return
   if(action==='pin'){tools.querySelector('.lucide-pin').parentNode.click();return}
   if(!native)display(false)
   if(action==='expand')return
@@ -238,13 +267,19 @@
   pop.querySelector('button').focus()
  }
 
- pet.addEventListener('pointerenter',()=>{hovering=true;if(!gesture&&sprite)setAnimState('wave')})
- pet.addEventListener('pointerleave',()=>{hovering=false;if(!gesture&&sprite)setAnimState('idle')})
+ pet.addEventListener('pointerenter',()=>{hovering=true;if(!gesture&&sprite&&!jumpReset)setAnimState(restClip())})
+ pet.addEventListener('pointerleave',()=>{hovering=false;if(!gesture&&sprite&&!jumpReset)setAnimState(restClip())})
 
  main.addEventListener('dblclick',e=>{
   if(!e.target.closest('input,button,textarea,select,aside,#menu,#toast,.note,form,.row,nav,.handle,.calendar-view,#studio,#record-status,.mode-tabs'))request(true)
  })
- pet.onclick=e=>{if(!blockClick||!e.detail)request(false);blockClick=false}
+ pet.onclick=e=>{
+  if(!blockClick||!e.detail){
+   if(e.detail&&window.petInteract)window.petInteract.click(e,()=>request(false))
+   else request(false)
+  }
+  blockClick=false
+ }
 
  function begin(e,d){
   if(e.button!==0||gesture||!e.isPrimary)return
@@ -293,7 +328,7 @@
   if(wasPetDrag&&sprite){
    setAnimState('jump')
    clearTimeout(jumpReset)
-   jumpReset=setTimeout(()=>{setAnimState(hovering?'wave':'idle')},720)
+   jumpReset=setTimeout(()=>{jumpReset=null;if(!gesture)setAnimState(restClip())},720)
   }
  }
  for(const name of ['pointerup','pointercancel','lostpointercapture'])document.addEventListener(name,end)
@@ -315,10 +350,18 @@
   refresh:refreshTitle,
   react:()=>{
    if(!document.body.classList.contains('folded'))return
-   if(sprite){setAnimState('jump');clearTimeout(jumpReset);jumpReset=setTimeout(()=>setAnimState('idle'),790)}
+   if(sprite){clearTimeout(jumpReset);setAnimState('jump');jumpReset=setTimeout(()=>{jumpReset=null;if(!gesture)setAnimState(baseClip)},790)}
    else if(!matchMedia('(prefers-reduced-motion:reduce)').matches)stage.animate([{transform:'none'},{transform:'translateY(-6px) rotate(-7deg)'},{transform:'rotate(6deg)'},{transform:'none'}],{duration:620})
   },
   getActive:()=>({slug:activeSlug,name:activeName}),
+  element:pet,
+  info:()=>sprite?{cols:sprite.cols,rows:sprite.rows,custom:!!sprite.meta.layout,animations:sprite.meta.animations||{}}:null,
+  playClip:(name,def)=>{
+   if(sprite&&def&&!sprite.clips[name]&&!STATES[name])sprite.clips[name]=def
+   baseClip=sprite&&(sprite.clips[name]||STATES[name])&&(sprite.clips[name]?.row??0)<sprite.rows?name:'idle'
+   if(sprite&&!gesture&&!jumpReset)setAnimState(restClip())
+  },
+  expand:()=>request(false),
   setActive:slug=>applyPet(slug,true),
   getDefaultSvg:()=>DEFAULT_SVG,
   foldPreview:()=>request(true)

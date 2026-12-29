@@ -33,7 +33,17 @@ contextBridge.exposeInMainWorld('desktop',{
   browseRemote:opts=>ipcRenderer.invoke('pets:browseRemote',opts),
   fetchPreview:slug=>ipcRenderer.invoke('pets:fetchPreview',slug),
   downloadRemote:slug=>ipcRenderer.invoke('pets:downloadRemote',slug),
-  removeLocal:slug=>ipcRenderer.invoke('pets:removeLocal',slug)
+  removeLocal:slug=>ipcRenderer.invoke('pets:removeLocal',slug),
+  pickImportFiles:mode=>ipcRenderer.invoke('pets:pickImportFiles',mode),
+  importCustom:input=>ipcRenderer.invoke('pets:importCustom',input),
+  deleteCustom:slug=>ipcRenderer.invoke('pets:deleteCustom',slug)
+ },
+ petBubble:{
+  show:data=>ipcRenderer.send('pet-bubble:show',data),
+  hide:id=>ipcRenderer.send('pet-bubble:hide',id),
+  idle:()=>ipcRenderer.invoke('pet-bubble:idle'),
+  menu:state=>ipcRenderer.send('pet-menu-state',state),
+  onEvent:fn=>ipcRenderer.on('pet-bubble:event',(_,action,data)=>fn(action,data))
  }
 })
 

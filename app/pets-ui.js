@@ -21,6 +21,7 @@
    <button type="button" role="tab" data-tab="local" aria-selected="true">我的宠物</button>
    <button type="button" role="tab" data-tab="remote" aria-selected="false">Petdex 图库</button>
   </div>
+  <div id="petGrowthHost"></div>
   <div id="petLocalView"></div>
   <div id="petRemoteView" hidden>
    <div class="pet-search-row">
@@ -55,13 +56,14 @@
    const ap=$('#appearance')
    if(ap&&!ap.hidden)ap.hidden=true
    hideMenu();toast.hidden=true;panel.scrollTop=0
+   mountGrowth()
    refreshLocal()
    if(tab==='remote'&&!remoteState.items.length&&!remoteState.loading)loadRemote()
   }
  }
 
  document.addEventListener('pointerdown',e=>{if(!panel.hidden&&!panel.contains(e.target)&&!toggle.contains(e.target))show(false)})
- document.addEventListener('keydown',e=>{if(!panel.hidden&&e.key==='Escape'){e.stopImmediatePropagation();show(false)}},true)
+ document.addEventListener('keydown',e=>{if(!panel.hidden&&e.key==='Escape'){e.stopImmediatePropagation();if(importing)closeImport();else show(false)}},true)
  $('#petFinish').onclick=()=>show(false)
  $('#petPreviewFold').onclick=()=>{show(false);window.petController?.foldPreview()}
 
@@ -71,6 +73,8 @@
    panel.querySelectorAll('.pet-tabs button').forEach(x=>x.setAttribute('aria-selected',String(x===b)))
    localView.hidden=tab!=='local'
    remoteView.hidden=tab!=='remote'
+   $('#petGrowthHost').hidden=tab!=='local'
+   importing=false
    if(tab==='local')refreshLocal()
    else if(!remoteState.items.length&&!remoteState.loading)loadRemote()
   }
@@ -115,6 +119,12 @@
   return '内置'
  }
 
+ function mountGrowth(){
+  const host=$('#petGrowthHost');host.hidden=tab!=='local'
+  if(window.petInteract)window.petInteract.mountPanel(host)
+ }
+ let importing=false
+ function closeImport(){importing=false;$('#petGrowthHost').hidden=false;renderLocal()}
  async function refreshLocal(){
   if(api){
    try{localPets=await api.listLocal()||[]}catch{localPets=[]}
@@ -123,6 +133,7 @@
  }
 
  function renderLocal(){
+  if(importing)return
   const active=window.petController?.getActive().slug||'default'
   const grid=el('div','pet-grid')
 
@@ -148,7 +159,10 @@
    const card=el('div','pet-card'+(isOn?' active':''))
    const thumb=el('div','pet-thumb')
    thumb.textContent='…'
-   if(p.previewDataUrl){
+   if(p.custom&&(p.previewDataUrl||p.layout)){
+    if(p.previewDataUrl)PetImport.drawThumb(p.previewDataUrl,thumb,null,'preview')
+    else api.loadSprite(p.slug).then(r=>r?.dataUrl?PetImport.drawThumb(r.dataUrl,thumb,r.layout):thumb.textContent='🐾')
+   }else if(p.previewDataUrl){
     drawFirstFrame(p.previewDataUrl,thumb)
    }else if(thumbCache.has(p.slug)){
     drawFirstFrame(thumbCache.get(p.slug),thumb)
@@ -159,7 +173,7 @@
     })
    }
    const name=el('div','pet-name');name.textContent=p.displayName;name.title=p.displayName
-   const sub=el('div','pet-sub');sub.textContent=sourceLabel(p.source)
+   const sub=el('div','pet-sub');sub.textContent=p.custom?'自定义导入':sourceLabel(p.source)
    const act=el('div','pet-actions')
    const useBtn=el('button','pet-btn'+(isOn?' on':''))
    useBtn.textContent=isOn?'使用中':'使用'
@@ -170,8 +184,9 @@
    }
    act.append(useBtn)
    if(p.removable&&api){
-    const del=btn('trash-2','移除缓存宠物',async()=>{
-     const r=await api.removeLocal(p.slug)
+    const del=btn('trash-2',p.custom?'删除自定义宠物':'移除缓存宠物',async()=>{
+     if(p.custom&&!del.classList.contains('armed')){del.classList.add('armed');say('再次点击删除「'+p.displayName+'」');setTimeout(()=>del.classList.remove('armed'),3500);return}
+     const r=await (p.custom?api.deleteCustom(p.slug):api.removeLocal(p.slug))
      if(r?.error){say(r.error);return}
      if(isOn)await window.petController?.setActive('default')
      await refreshLocal()
@@ -193,6 +208,19 @@
    const tip=el('div','pet-meta')
    tip.textContent='已发现 '+(localPets.length+1)+' 只本地宠物 · 无需安装 Codex，点「Petdex 图库」可在线下载更多'
    localView.append(tip)
+   if(api.importCustom){
+    const add=el('button','pet-btn pim-add','+ 导入自定义宠物');add.type='button'
+    add.onclick=()=>{
+     importing=true;$('#petGrowthHost').hidden=true
+     PetImport.open(localView,{onCancel:closeImport,onDone:async pet=>{
+      importing=false;$('#petGrowthHost').hidden=false
+      await window.petController?.setActive(pet.slug)
+      await refreshLocal()
+      say('已导入并启用：'+pet.displayName)
+     }})
+    }
+    localView.append(add)
+   }
   }
   localView.append(grid)
  }

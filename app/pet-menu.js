@@ -1,4 +1,4 @@
-function buildPetMenu({desktop=false,pin=false,busy=false},choose){
+function buildPetMenu({desktop=false,pin=false,busy=false,due=!!window.petInteract?.hasDue(),state=window.petInteract?.override()||'auto'},choose){
  const menu=document.createElement('div')
  menu.className='pet-popup'
  menu.setAttribute('role','menu')
@@ -30,6 +30,23 @@ function buildPetMenu({desktop=false,pin=false,busy=false},choose){
  item('calendar','查看日历','calendar-days','#429a88')
  item('voice','会议录音','audio-lines','#9871c4')
  divider()
+ item('feed','投喂 / 互动','cake','#d28a4e')
+ if(due)item('remind','查看待办提醒','alarm-clock','#d0635a')
+ const states=document.createElement('div')
+ states.className='pet-states'
+ states.setAttribute('role','group')
+ states.setAttribute('aria-label','桌宠状态')
+ const label=document.createElement('small');label.textContent='状态：'
+ const chips=document.createElement('div')
+ for(const [id,name] of [['focus','专注'],['work','工作'],['slack','摸鱼'],['sleep','睡觉'],['auto','自动']]){
+  const b=document.createElement('button')
+  b.type='button';b.dataset.id='state-'+id;b.textContent=name
+  b.setAttribute('role','menuitemradio');b.setAttribute('aria-checked',String(state===id));b.setAttribute('aria-label','状态：'+name)
+  b.onclick=()=>choose('state-'+id)
+  chips.append(b)
+ }
+ states.append(label,chips);menu.append(states)
+ divider()
  item('pets','更换宠物','paw-print','#cb8060')
  if(desktop){
   item('pin','窗口置顶','pin','#6389c3')
@@ -51,7 +68,7 @@ function buildPetMenu({desktop=false,pin=false,busy=false},choose){
 if(window.choosePetItem){
  const q=new URLSearchParams(location.search)
  document.body.classList.toggle('night',q.get('dark')==='1')
- const menu=buildPetMenu({desktop:true,pin:q.get('pin')==='1',busy:q.get('busy')==='1'},window.choosePetItem)
+ const menu=buildPetMenu({desktop:true,pin:q.get('pin')==='1',busy:q.get('busy')==='1',due:q.get('due')==='1',state:q.get('state')||'auto'},window.choosePetItem)
  document.body.append(menu)
  menu.tabIndex=-1;menu.focus()
  document.addEventListener('pointerdown',e=>{if(!menu.contains(e.target))window.choosePetItem(null)})

@@ -1,0 +1,105 @@
+/* Phase 3: desktop pet interaction */
+.pet .pet-img{width:92px;height:100px;object-fit:contain;object-position:center bottom;display:block;animation:pi-breathe 3s ease-in-out infinite;transform-origin:50% 100%}
+.pet .pi-fx,.pet .pi-cue{position:absolute;inset:0;pointer-events:none;z-index:4}
+.pet .pi-cue i{position:absolute;font-style:normal;font:700 12px/1 sans-serif;text-shadow:0 1px 2px #fff,0 0 4px #fff}
+.pi-particle{position:absolute;top:28px;font:700 13px/1 sans-serif;color:#ef6f8e;text-shadow:0 1px 2px #fff;animation:pi-rise 1.3s ease-out both}
+.pi-particle.gold{color:#f2b01e}
+.pi-gain{position:absolute;left:50%;bottom:6px;transform:translateX(-50%);white-space:nowrap;font:700 10px/16px "Microsoft YaHei UI",sans-serif;color:#c2416b;background:#fffffff0;border-radius:8px;padding:0 5px;box-shadow:0 1px 4px #2233;animation:pi-gain 1.8s ease-out both}
+.pet[data-state=sleep] .pi-cue i{color:#5d74b5;left:12px;top:26px;animation:pi-zz 3s ease-in-out infinite}
+.pet[data-state=sleep] .pi-cue i:nth-child(2){left:6px;top:14px;font-size:14px;animation-delay:1s}
+.pet[data-state=sleep] .pi-cue i:nth-child(3){left:18px;top:8px;animation-delay:2s}
+.pet[data-state=sleep] .pet-stage>*{animation:pi-sleep 3.6s ease-in-out infinite;transform-origin:50% 100%}
+.pet[data-state=sleep] .pet-eyes{animation:none;transform:scaleY(.15)}
+.pet[data-state=work] .pi-cue{inset:auto auto 8px 50%;transform:translateX(-50%);display:flex;gap:3px;padding:4px 6px;border-radius:8px;background:#fffffff0;box-shadow:0 1px 4px #0002}
+.pet[data-state=work] .pi-cue i{position:static;width:4px;height:4px;border-radius:50%;background:#527ab1;animation:pi-type .9s ease-in-out infinite}
+.pet[data-state=work] .pi-cue i:nth-child(2){animation-delay:.15s}
+.pet[data-state=work] .pi-cue i:nth-child(3){animation-delay:.3s}
+.pet[data-state=focus] .pi-fx{inset:5px;border-radius:50%;border:2px solid #5c8fd6aa;box-shadow:0 0 8px #5c8fd655 inset;z-index:0;animation:pi-ring 2.8s ease-in-out infinite}
+.pi-pill{position:absolute;left:50%;bottom:1px;transform:translateX(-50%);background:#2f6f8fee;color:#fff;border:1px solid #fffc;border-radius:10px;padding:0 7px;font:600 11px/17px monospace;white-space:nowrap}
+.pet[data-state=slack] .pet-stage>*{animation:pi-sway 2.6s ease-in-out infinite;transform-origin:50% 100%}
+.pet[data-state=slack] .pi-cue i{color:#d48a2b;left:4px;top:10px;font-size:15px;animation:pi-zz 2.4s ease-in-out infinite}
+.pet[data-state=happy] .pet-stage>*{animation:pi-hop .6s ease-in-out infinite;transform-origin:50% 100%}
+.pet[data-state=happy] .pi-cue i{color:#f0a91a;left:3px;top:16px;animation:pi-twinkle .9s ease-in-out infinite alternate}
+.pet[data-state=happy] .pi-cue i:nth-child(2){left:auto;right:2px;top:38px;animation-delay:.3s}
+.pet[data-state=happy] .pi-cue i:nth-child(3){left:12px;top:auto;bottom:18px;animation-delay:.5s}
+.pet[data-state=remind] .pet-stage>*{animation:pi-pulse 1.2s ease-in-out infinite;transform-origin:50% 100%}
+.pet[data-state=remind] .pi-cue i{left:4px;top:6px;width:20px;height:20px;border-radius:50%;background:#e27462;color:#fff;text-shadow:none;display:grid;place-items:center;border:2px solid #fff;animation:pi-ring 1s ease-in-out infinite}
+.pet.pi-dragging .pi-fx{inset:3px;border:2px dashed #527ab1aa;border-radius:18px}
+.pet.pi-drop .pi-fx{background:#527ab133;border-style:solid}
+.pet.pi-drop .pet-stage{scale:1.08}
+@keyframes pi-rise{0%{opacity:0;transform:translateY(6px) scale(.6)}20%{opacity:1}100%{opacity:0;transform:translate(var(--dx,0),-26px) scale(1.15)}}
+@keyframes pi-gain{0%{opacity:0;margin-bottom:-4px}15%,75%{opacity:1}100%{opacity:0;margin-bottom:10px}}
+@keyframes pi-zz{0%{opacity:.55;transform:translate(0,4px)}35%{opacity:1}100%{opacity:.15;transform:translate(6px,-8px)}}
+@keyframes pi-breathe{50%{transform:scale(1.02,.97)}}
+@keyframes pi-sleep{50%{transform:scale(1.03,.94)}}
+@keyframes pi-type{50%{transform:translateY(-3px);opacity:.5}}
+@keyframes pi-ring{50%{transform:scale(1.06);opacity:.7}}
+@keyframes pi-sway{25%{transform:rotate(-5deg) translateX(-2px)}75%{transform:rotate(5deg) translateX(2px)}}
+@keyframes pi-hop{0%,100%{transform:none}50%{transform:translateY(-5px) scale(1.03,.98)}}
+@keyframes pi-twinkle{from{opacity:.3;transform:scale(.6) rotate(0)}to{opacity:1;transform:scale(1.1) rotate(25deg)}}
+@keyframes pi-pulse{50%{transform:scale(1.06)}}
+.pet-popup .pet-states{padding:3px 4px 2px}
+.pet-states small{display:block;padding:0 8px 4px;font-size:11px;opacity:.65}
+.pet-states div{display:grid;grid-template-columns:repeat(5,1fr);gap:2px}
+.pet-popup .pet-states button{height:26px;padding:0;justify-content:center;font-size:11.5px;border-radius:7px;background:var(--hover)}
+.pet-popup .pet-states button:enabled:hover{background:color-mix(in srgb,#527ab1 18%,var(--surface))}
+.pet-popup .pet-states button[aria-checked=true]{background:#527ab1;color:#fff}
+.pi-card{border:1px solid #dbe6f5;background:linear-gradient(135deg,#f3f8ff,#fbf6ff);border-radius:14px;padding:10px;margin-bottom:10px}
+.pi-head{display:flex;gap:10px;align-items:center}
+.pi-face{flex:none;width:66px;height:70px;display:grid;place-items:center;border-radius:13px;background:#fff;border:2px dashed #c9d8ec;transition:transform .15s,background .15s}
+.pi-face img{width:56px;height:60px;object-fit:contain}
+.pi-face.pi-ready{border-color:#7fa3d6}
+.pi-face.pi-over{transform:scale(1.08);background:#dfeafb;border-style:solid}
+.pi-face.pi-hop,.pi-hop-once{animation:pi-hop .5s ease-in-out 2}
+.pi-info{flex:1;min-width:0;display:grid;gap:5px}
+.pi-line{display:flex;gap:6px;align-items:center;min-width:0}
+.pi-line strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pi-lvl{flex:none;background:#527ab1;color:#fff;border-radius:6px;padding:0 6px;font-size:11px;font-weight:700}
+.pi-title{flex:none;font-size:11.5px;color:#6a5aa8}
+.pi-bars{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pi-bar-top{display:flex;justify-content:space-between;font-size:10.5px;opacity:.8}
+.pi-track{height:5px;border-radius:4px;background:#8aa0bd33;overflow:hidden;margin-top:2px}
+.pi-track i{display:block;height:100%;border-radius:4px;background:#5b86c7;transition:width .35s}
+.pi-bar.mood .pi-track i{background:#e5708e}.pi-bar.food .pi-track i{background:#e5a23c}
+.pi-stats{font-size:11px;opacity:.72;margin:7px 0}
+.pi-snacks{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+#pet-panel .pi-snack,.pi-web .pi-snack{flex-direction:column;gap:1px;padding:5px 1px;border-radius:9px;background:#ffffffcc;cursor:grab;touch-action:none;min-width:0}
+#pet-panel .pi-snack:hover{background:#e2ecfb}
+.pi-snack-ico{font-size:18px;line-height:1.1}
+.pi-snack small{font-size:10px;white-space:nowrap}
+.pi-note{font-size:11px;margin:6px 0;color:#56708f;min-height:15px}
+.pi-state-row{display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:11px}
+#pet-panel .pi-chip{padding:3px 8px;border-radius:99px;font-size:11px;background:#e6eef9;color:#45607f}
+#pet-panel .pi-chip[aria-pressed=true]{background:#527ab1;color:#fff}
+.pi-ghost{position:fixed;z-index:300;font-size:24px;pointer-events:none;transform:translate(-50%,-50%)}
+.night .pi-card{background:linear-gradient(135deg,#1c2940,#252a42);border-color:#33445f}
+.night .pi-face,.night #pet-panel .pi-snack{background:#26344b;border-color:#40557a}
+.night .pi-title{color:#c3b6ff}.night .pi-note{color:#a9bed9}
+.night #pet-panel .pi-chip{background:#2a3952;color:#c4d6ee}
+.night #pet-panel .pi-chip[aria-pressed=true]{background:#426ca7;color:#fff}
+#pet-panel .pim-add{width:100%;margin-bottom:8px;padding:6px;border:1px dashed #8fadd6;background:transparent}
+#pet-panel .pet-del.armed{background:#c75050;color:#fff}
+.pim{display:grid;gap:8px;border-radius:12px}
+.pim.pim-over{outline:2px dashed #527ab1;outline-offset:3px}
+.pim-top,.pim-pick{display:flex;gap:6px;align-items:center}
+#pet-panel .pim-close{flex:none;padding:4px 10px}
+.pim-status{color:#c0504a;font-size:11.5px}.pim-status:empty{display:none}
+.pim-form{display:grid;gap:8px}
+.pim-preview{height:116px;display:grid;place-items:center;border-radius:12px;background:repeating-conic-gradient(#eef3fa 0 25%,#fff 0 50%) 0 0/16px 16px}
+.night .pim-preview{background:repeating-conic-gradient(#223047 0 25%,#1a2536 0 50%) 0 0/16px 16px}
+.pim-live,.pim-thumb-img{width:96px;height:104px;object-fit:contain}
+.pim-thumb-img{width:60px;height:64px}
+.pim-breathe{animation:pi-breathe 3s ease-in-out infinite;transform-origin:50% 100%}
+.pim-fields{display:grid;gap:7px}
+.pim-field{display:grid;gap:3px;font-size:11px;min-width:0}
+#pet-panel .pim-field input,#pet-panel .pim-field select{width:100%;min-width:0;padding:5px 8px;border-radius:8px;border:1px solid #d5e1f1;background:#fff;color:inherit;font-size:12px;user-select:text}
+.night #pet-panel .pim-field input,.night #pet-panel .pim-field select{background:#182233;border-color:#36496a}
+.pim-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr));gap:6px}
+.pim-check{font-size:12px;display:flex;align-items:center;gap:4px}
+#pet-panel .pim-save{padding:7px}
+.pi-web{position:fixed;z-index:220;width:280px;display:grid;gap:6px;padding:12px;border-radius:16px;background:#fcfdfff5;color:#2c3e58;box-shadow:0 6px 24px #1f355333;font-size:13px;overflow-wrap:anywhere}
+.pi-web-speech{width:auto;max-width:260px}
+.night .pi-web{background:#202a3af5;color:#e7eef9}
+.pi-web small.late{color:#c2463a}
+.pi-row{display:flex;gap:5px}
+@media(prefers-reduced-motion:reduce){.pet *,.pi-particle,.pim-breathe{animation:none!important}}

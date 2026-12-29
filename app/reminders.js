@@ -85,6 +85,7 @@ function assistSetup(){
  const due=t=>t.s===0&&t.day&&t.time&&!t.alerted?(t.snooze||target(t)-(t.preAlerted?0:(t.lead||0)*60000)):Infinity
  const delay=()=>Number(localStorage.getItem('alarm-delay'))||10
  function bubble(data){
+  if(window.petInteract?.route(data,active,data=>api?.panel('bubble',data)))return
   if(api)return api.panel('bubble',data)
   document.querySelector('.web-alert')?.remove()
   if(!data)return

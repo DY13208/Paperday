@@ -1,5 +1,6 @@
 const {contextBridge,ipcRenderer}=require('electron')
 contextBridge.exposeInMainWorld('desktop',{
+ onUpdate:callback=>ipcRenderer.on('update-progress',(_,state)=>callback(state)),
  update:action=>ipcRenderer.invoke('paperday-update',action),
  portable:(action,data)=>ipcRenderer.invoke('portable-backup',action,data),
  dav:(action,data)=>ipcRenderer.invoke('paperday-dav',action,data),

@@ -117,7 +117,7 @@ if(quick){
  }
  day.oninput=manual
  time.oninput=()=>{if(time.value)ensureDay();manual()}
- field.oninput=e=>{if(note)draw();else if(!e.isComposing)infer()}
+ field.oninput=e=>{panel.choose('draft',!!field.value.trim());if(note)draw();else if(!e.isComposing)infer()}
  field.oncompositionend=()=>{if(!note)infer()}
  field.onpointerdown=()=>open('')
  document.onkeydown=e=>{
@@ -137,7 +137,7 @@ if(quick){
  }
  panel.onSaved(ok=>{
   saving=false
-  if(ok){field.value='';note=false;clear();language.reset();base={};open('')}
+  if(ok){panel.choose('draft',false);field.value='';note=false;clear();language.reset();base={};open('')}
   else{draw();message('保存失败，请检查设置和本机存储空间')}
  })
  panel.onShow(d=>{

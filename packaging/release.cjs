@@ -15,5 +15,6 @@ if(!process.argv.includes('--checksums')){
   rows.push(hash.digest('hex')+'  '+name)
  }
  fs.writeFileSync('dist/Paperday-'+version+'-SHA256SUMS.txt',rows.join('\n')+'\n')
+ execFileSync('pwsh',['-NoProfile','-File','packaging/sign-update.ps1'],{stdio:'inherit'})
  console.log(rows.join('\n'))
 })().catch(e=>{console.error(e);process.exitCode=1})

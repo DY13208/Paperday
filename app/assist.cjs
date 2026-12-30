@@ -56,6 +56,7 @@ module.exports=(owner,folded,vault)=>{
     const height=Math.min(a.height,Math.max(180,Math.min(data,640)))
     if(height!==b.height)quick.setBounds({...b,height,y:Math.max(a.y,Math.min(b.y,a.y+a.height-height))})
    }
+   if(action==='draft')quick.hasDraft=!!data
    if(action==='dismiss')quick.hide()
    if(action==='save')send('save',data)
   }else if(e.sender===bubble?.webContents&&state&&data===state.id){
@@ -89,6 +90,7 @@ module.exports=(owner,folded,vault)=>{
   }
   return {key,mac:process.platform==='darwin',error:error||(key!==registered?'快捷键不可用，请更换组合键':'')}
  })
+ owner.hasQuickDraft=()=>!!quick?.hasDraft
  app.on('will-quit',()=>{if(registered)globalShortcut.unregister(registered);quick?.destroy();bubble?.destroy()})
 }
 

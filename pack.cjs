@@ -30,6 +30,7 @@ async function win(){
  fs.cpSync(app,base+'/resources/app',{recursive:true})
  fs.writeFileSync('build/icon.ico',await (await import('png-to-ico')).default('app/icon.png'))
  addAI('win-x64',(src,f)=>{const target=base+'/resources/app/ai/'+f;fs.mkdirSync(path.dirname(target),{recursive:true});fs.copyFileSync(src,target)})
+ exec(path.join(process.env.WINDIR,'Microsoft.NET','Framework64','v4.0.30319','csc.exe'),['/nologo','/target:winexe','/codepage:65001','/win32icon:'+path.resolve('app/icon.ico'),'/out:'+path.resolve(base,'resources','PaperdayUpgrade.exe'),path.resolve('packaging/Upgrade.cs')])
  const staged='build/Paperday-new.exe'
  fs.copyFileSync(exe,staged)
  exec('node_modules/rcedit/bin/rcedit-x64.exe',[staged,'--set-icon','build/icon.ico','--set-version-string','ProductName','Paperday','--set-version-string','FileDescription','Paperday','--set-version-string','OriginalFilename','Paperday.exe','--set-product-version',version,'--set-file-version',version])

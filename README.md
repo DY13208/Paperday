@@ -303,10 +303,11 @@ Windows 可运行 node batch-test.cjs 检查选择范围、重复任务、撤销
 
 ### 桌面版安装与检查更新
 
-- Windows x64 使用 Paperday-1.1.0-Windows-x64-Setup.exe，安装到当前用户的 Programs 目录，创建桌面和开始菜单快捷方式。升级前从系统托盘退出 Paperday。卸载时保留用户资料。
-- Mac 按芯片选择 Paperday-1.1.0-Mac-arm64.dmg（Apple 芯片）或 Paperday-1.1.0-Mac-x64.dmg（Intel），打开后将 Paperday 拖入 Applications。
+- Windows x64 使用 Paperday-1.2.0-Windows-x64-Setup.exe，安装到当前用户的 Programs 目录，创建桌面和开始菜单快捷方式。升级前从系统托盘退出 Paperday。卸载时保留用户资料。
+- Mac 按芯片选择 Paperday-1.2.0-Mac-arm64.dmg（Apple 芯片）或 Paperday-1.2.0-Mac-x64.dmg（Intel），打开后将 Paperday 拖入 Applications。
 - 此次本地构建没有 Windows 发行证书或 Apple Developer ID 签名和公证。Mac 镜像内应用经过本地 ad hoc 签名。系统可能提示未知开发者或拒绝运行。对外发行前还需完成对应签名、公证和 Mac 真机验收。
-- 在工具菜单中点「检查更新」会请求 DY13208/Paperday 的公开 GitHub Releases，默认不在启动时联网检查。开启「启动时检查更新」后，启动时检查一次。检查不发送便签、会议或待办。发现与平台匹配的安装包后，可用浏览器下载并自行安装。
+- 在工具菜单中点「检查更新」会请求 DY13208/Paperday 的公开 GitHub Releases，默认不在启动时联网检查。开启「启动时检查更新」后，启动时检查一次。检查不发送便签、会议或待办。默认自动下载匹配平台的新版，可在面板内关闭。下载显示百分比和已下载大小，可取消、重试或关闭面板继续使用。
+- 下载后验证签名清单和 SHA-256。点击「重启升级」后静默安装，自动重新打开。请先保存草稿和结束录制。安装期间可查看当前步骤。缺少签名清单的版本仅支持手动安装。v1.1.0 用户须先手动升级一次。
 - 发布稳定版需使用 v主版本.次版本.修订号 标签，附件名称与构建生成的文件保持一致。没有正式 Release 时会显示「暂未发布正式版本」。本地生成安装包不会发布到 GitHub。
 
 ### 安装包构建
@@ -317,7 +318,9 @@ Windows 可运行 node batch-test.cjs 检查选择范围、重复任务、撤销
 ./packaging/setup.ps1
 node packaging/release.cjs
 node installer-test.cjs
+node upgrade-test.cjs
 ```
 
 构建从 app/package.json 读取版本号，将 EXE、两种 DMG 和 SHA-256 校验清单写入 dist。Windows 测试使用隔离模式，跳过系统快捷方式和卸载注册项。Mac 构建会检查各文件内容、HFS+ 文件系统和转换前后的卷数据，未覆盖 macOS Gatekeeper 验证。对安装包签名后，使用 node packaging/release.cjs --checksums 重新计算校验值。
 
+请将三个安装包和 Paperday-1.2.0-updates.json（按实际版本命名）一起上传到对应的 GitHub 正式版。更新清单使用当前 Windows 账户通过 DPAPI 保护的签名私钥（%LOCALAPPDATA%\PaperdayRelease\update-p256.dpapi）。请保留该账户和密钥，勿上传私钥。更换密钥后，旧客户端无法自动验证新版。清单签名不替代系统代码签名。

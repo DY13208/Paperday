@@ -13,5 +13,7 @@ for(const name of fs.readdirSync(stage,{recursive:true})){
 }
 fs.writeFileSync(path.join(stage,'files.nsh'),files.map(n=>'Delete "$INSTDIR\\'+n+'"').concat(dirs.sort((a,b)=>b.length-a.length).map(n=>'RMDir "$INSTDIR\\'+n+'"')).join('\n'))
 fs.copyFileSync('packaging/windows.nsi',path.join(stage,'windows.nsi'))
-execFileSync('docker',['run','--rm','--network','none','-v',stage+':/stage:ro','-v',output+':/output','paperday-nsis:1','makensis','-V3','-DVERSION='+version,'-DSIZE='+Math.ceil(bytes/1024),'/stage/windows.nsi'],{stdio:'inherit'})
+// NSIS seeks inside its output. Build on native Linux storage before copying to Windows.
+execFileSync('docker',['run','--rm','--network','none','-v',stage+':/stage:ro','-v',output+':/dist','--entrypoint','sh','paperday-nsis:1','-c',
+ 'mkdir -p /output && makensis "$@" && cp /output/*.exe /dist/', 'build','-V3','-DVERSION='+version,'-DSIZE='+Math.ceil(bytes/1024),'/stage/windows.nsi'],{stdio:'inherit'})
 console.log('Windows installer ready',stage)

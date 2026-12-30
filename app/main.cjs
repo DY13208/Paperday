@@ -163,7 +163,7 @@ else app.whenReady().then(()=>{
  let flush
  vault=require('./vault.cjs')(win,{quitting:()=>quitting,quit:requestQuit,capturing:()=>capturing,flush:()=>flush?.()})
  flush=require('./storage.cjs')(win,vault)
- require('./updates.cjs').install(win)
+ require('./updates.cjs').install(win,{blocked:()=>capturing||vault.locked()||quitting||win.hasQuickDraft?.(),quit:requestQuit})
  require('./portable.cjs').install(win)
  require('./dav.cjs')(win)
  require('./assist.cjs')(win,()=>!!expanded,vault)

@@ -1,1 +1,2 @@
 packaging/*.sh text eol=lf
+app/update-mac.sh text eol=lf

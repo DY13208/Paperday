@@ -19,8 +19,8 @@ async function imageData(id,value){
  const db=await storage()
  return new Promise((resolve,reject)=>{
   const tx=db.transaction('images',value?'readwrite':'readonly'),table=tx.objectStore('images')
-  const req=value?table.put(value,id):table.get(id)
-  tx.oncomplete=()=>resolve(req.result)
+  const req=value?table.put(window.privateData.encode('images',id,value),id):table.get(id)
+  tx.oncomplete=()=>{try{resolve(value?req.result:window.privateData.decode('images',id,req.result))}catch(e){reject(e)}}
   tx.onabort=()=>reject(tx.error)
  })
 }

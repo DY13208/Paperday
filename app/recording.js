@@ -31,10 +31,12 @@
  }
  const range=id=>IDBKeyRange.bound([id,0],[id,Number.MAX_SAFE_INTEGER])
  const erase=id=>transaction(true,(s,c)=>{s.delete(id);c.delete(range(id))})
- const fetchRecord=id=>transaction(false,s=>s.get(id))
- const refreshMeta=m=>transaction(true,s=>s.put(m,m.id))
+ const meta=m=>privateData.encode('sessions',m.id,m)
+ const readMeta=m=>m&&privateData.decode('sessions',m.id,m)
+ const fetchRecord=async id=>readMeta(await transaction(false,s=>s.get(id)))
+ const refreshMeta=m=>transaction(true,s=>s.put(meta(m),m.id))
  async function trashed(){
-  return (await transaction(false,s=>s.getAll())).filter(m=>m.deletedAt)
+  return (await transaction(false,s=>s.getAll())).map(readMeta).filter(m=>m.deletedAt)
  }
  async function trashAction(id,restore){
   const m=await fetchRecord(id)
@@ -345,7 +347,8 @@
   r.writes=r.writes.then(async()=>{
    if(r.failed||r.drop)return
    const m={...r.meta,type:blob.type||r.recorder.mimeType,size:r.meta.size+blob.size,duration}
-   await transaction(true,(s,c)=>{c.put(blob,[m.id,index]);s.put(m,m.id)})
+   const payload=await privateData.media(true,[m.id,index],blob)
+   await transaction(true,(s,c)=>{c.put(payload,[m.id,index]);s.put(meta(m),m.id)})
    r.meta=m;r.saved++
    if(r.stopping)progress(r)
   }).catch(()=>{r.failed=true;stop(r)})
@@ -386,7 +389,7 @@
      else progress.removeAttribute('value')
     }
     try{
-     const chunks=await transaction(false,(_,c)=>c.getAll(range(m.id)))
+     const chunks=await privateData.chunks(m.id,await transaction(false,(_,c)=>c.getAll(range(m.id))))
      abort.signal.throwIfAborted()
      const media=new Blob(chunks,{type:m.type})
      let tasks
@@ -434,7 +437,7 @@
  async function historyList(pane,token){
   pane.append(el('strong','','本机会议记录'))
   try{
-   const records=(await transaction(false,s=>s.getAll())).filter(m=>!m.deletedAt)
+   const records=(await transaction(false,s=>s.getAll())).map(readMeta).filter(m=>!m.deletedAt)
    if(token!==version)return
    for(const m of records.sort((a,b)=>b.created-a.created)){
     const item=btn(m.kind==='voice'?'file-audio':'file-video',m.name,()=>open(m.id),'record-row')
@@ -508,7 +511,8 @@
   const poster=btn('picture-in-picture-2','总结图',()=>minutes.preview(m,editor.value),'poster-btn',true)
   const top=el('div','minutes-meta')
   const heading=el('strong','grow')
-  top.append(heading,poster)
+  const ask=btn('message-circle','会议问答',()=>paperAI.ask(m),'poster-btn',true)
+  top.append(heading,ask,poster)
   const transcriptView=minutes.timeline(content,player,clock,refreshMeta)
   function select(n){
    if(n===2)minutes.render(summary,m,editor.value)
@@ -523,6 +527,7 @@
    minutes.render(summary,m,editor.value)
    heading.textContent=m.report?.title||({voice:'录音记录',screen:'录屏记录',camera:'录像记录'}[m.kind]||m.name)
    heading.title=heading.textContent
+   ask.hidden=!m.transcript
    poster.hidden=!m.summary
    digest.textContent=m.summary||''
    
@@ -601,7 +606,7 @@
    if(token!==version)return
    if(m?.deletedAt){pane.replaceChildren(el('div','privacy','录制已移入回收站，可在数据管理中恢复。'));return}
    if(!m){pane.replaceChildren(el('div','privacy','本机未找到该录制，可能已经删除或来自其他设备。'));return}
-   const chunks=await transaction(false,(_,c)=>c.getAll(range(id)))
+   const chunks=await privateData.chunks(id,await transaction(false,(_,c)=>c.getAll(range(id))))
    if(token!==version)return
    if(!chunks.length)throw Error()
    const blob=new Blob(chunks,{type:m.type})
@@ -645,7 +650,7 @@
     if(lines.some(l=>l.length>500))return message('每条待办最多 500 字，请拆分长句。')
     const items=lines.map(text=>({text,g:Number(select.value),s:0,recording:id}))
     db.tasks.unshift(...items)
-    try{localStorage.setItem(key,JSON.stringify(db))}catch{db.tasks.splice(0,items.length);return message('本机空间不足，待办未保存')}
+    try{privateData.storage.setItem(key,JSON.stringify(db))}catch{db.tasks.splice(0,items.length);return message('本机空间不足，待办未保存')}
     library.snapshot();noteDrafts.delete(id);m.confirmedTasks=lines.join('\n');m.draft='';refreshMeta(m).catch(()=>say('待办已保存，会议草稿未清空'))
     taskBoard.reveal(items[0]);taskFilter=-1;status.hidden=true;switchMode(0,false);go(0);say('已添加 '+items.length+' 条会议待办')
    },'rec-primary',true)
@@ -662,7 +667,7 @@
    pane.replaceChildren(controls,player,details,window.meetingAI?aiPanel(m,blob,editor,options,player,fresh,view):el('small','privacy','桌面版支持本机中文转写'),editor,options)
   }catch{if(token===version)message('读取录制失败，请重试')}
  }
- window.meeting={searchRecords:async()=> (await transaction(false,s=>s.getAll())).filter(m=>!m.deletedAt).sort((a,b)=>b.created-a.created),trashed,trashAction,open,attach,compact,busy:()=>!!active,closePanel:()=>switchMode(0,false)}
+ window.meeting={searchRecords:async()=> (await transaction(false,s=>s.getAll())).map(readMeta).filter(m=>!m.deletedAt).sort((a,b)=>b.created-a.created),trashed,trashAction,open,attach,compact,busy:()=>!!active,closePanel:()=>switchMode(0,false)}
  if($('#composer'))attach(footer)
  toolItems.push(btn('history','会议记录',()=>switchMode(3),'',true))
  document.addEventListener('keydown',e=>{

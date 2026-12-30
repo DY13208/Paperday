@@ -17,13 +17,15 @@ function changeStatus(t,status){
  let next
  if(status===2&&t.s!==2&&validDay(t.day)&&['daily','weekly','monthly','weekday'].includes(t.repeat)){
   next={...t,s:0,day:nextDay(t),monthDay:t.monthDay||localDay(t.day).getDate()}
-  delete next.snooze;delete next.alerted;delete next.preAlerted;delete next.demo
+  delete next.snooze;delete next.alerted;delete next.preAlerted;delete next.demo;delete next.syncId;delete next.petRewarded;delete next.completedAt
   if(t.subtasks)next.subtasks=t.subtasks.map(c=>({text:c.text,done:false}))
   taskBoard.reveal(next)
   db.tasks.unshift(next)
   delete t.repeat;delete t.monthDay
  }
  if(status===0)taskBoard.reveal(t)
+ const award=status===2&&t.s!==2&&!t.petRewarded
+ if(award){t.petRewarded=true;db.petPoints=(Number(db.petPoints)||0)+5}
  if(status===2&&t.s!==2)t.completedAt=Date.now()
  if(status!==2)delete t.completedAt
  t.s=status
@@ -31,7 +33,7 @@ function changeStatus(t,status){
  if(status===2){delete t.snooze;window.petController?.react()}
  return ()=>{
   if(next&&db.tasks.includes(next))db.tasks.splice(db.tasks.indexOf(next),1)
-  if(db.tasks.includes(t)){delete t.completedAt;Object.assign(t,before)}
+  if(db.tasks.includes(t)){if(award){db.petPoints=Math.max(0,db.petPoints-5);delete t.petRewarded}delete t.completedAt;Object.assign(t,before)}
  }
 }
 function alarmSummary(t){
@@ -154,7 +156,7 @@ function assistSetup(){
   if(type==='done'&&!active&&document.body.classList.contains('folded'))chat(db.tasks.some(t=>t.s===0)?'完成一件啦，继续加油！':'待办清空啦，休息一下吧！')
  }
  api?.onAssist(action)
- window.taskAssistant={check,chat}
+ window.taskAssistant={check,chat,dismissChat(){if(!active&&chatTimer){clearTimeout(chatTimer);chatTimer=null;bubble(null)}}}
  setInterval(check,4000)
  check()
  if(api){

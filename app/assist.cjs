@@ -1,6 +1,6 @@
 const {app,BrowserWindow,ipcMain,screen,globalShortcut}=require('electron')
 const path=require('path'),fs=require('fs')
-module.exports=(owner,folded)=>{
+module.exports=(owner,folded,vault)=>{
  const file=path.join(app.getPath('userData'),'capture-key.json')
  let key='CommandOrControl+Shift+Space',registered='',quick,bubble,state
  const trusted=e=>e.sender===owner.webContents&&e.senderFrame===owner.webContents.mainFrame
@@ -16,6 +16,7 @@ module.exports=(owner,folded)=>{
   return w
  }
  function openQuick(){
+  if(vault.show())return
   if(!quick){quick=create('quick',466,278);return}
   send('quick')
  }

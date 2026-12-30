@@ -205,10 +205,10 @@ const library=(()=>{
    api.onBackupError(()=>say('自动备份失败，请检查磁盘空间'))
    if(readFailure)say('本机数据读取失败，请从数据管理中恢复备份')
    else if(flag('boot-pet'))window.petController.foldPreview()
-   if(localStorage.getItem(key))snapshot()
+   if(privateData.storage.getItem(key))snapshot()
   }
   cleanup()
-  setInterval(()=>{cleanup();if(api&&auto()&&lastDay!==dayKey(new Date())&&localStorage.getItem(key))snapshot()},600000)
+  setInterval(()=>{cleanup();if(api&&auto()&&lastDay!==dayKey(new Date())&&privateData.storage.getItem(key))snapshot()},600000)
  }
  return {recycle,trash,backups,copy,exportCopy,snapshot,init,valid}
 })()

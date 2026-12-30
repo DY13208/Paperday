@@ -155,6 +155,7 @@ function makePaper(onEdit,index=0){
   const clamp=(v,min,max)=>Math.max(min,Math.min(max,v))
   let l=b.left,r=b.right,t=b.top,f=b.bottom
   if(d==='move'){
+   previewPaperReturn(Math.hypot(dx,dy)>24&&paperDropInside(e.clientX,e.clientY))
    l=clamp(l+dx,0,innerWidth-b.width);t=clamp(t+dy,0,innerHeight-b.height)
    r=l+b.width;f=t+b.height
   }else{
@@ -167,7 +168,14 @@ function makePaper(onEdit,index=0){
  }
  root.onpointerup=root.onpointercancel=root.onlostpointercapture=e=>{
   if(drag?.id!==e.pointerId)return
-  drag=null;host?.send('gesture',['end'])
+  const moved=drag.d==='move'&&Math.hypot(e.screenX-drag.x,e.screenY-drag.y)>24
+  const drop=e.type==='pointerup'&&moved
+  drag=null
+  if(host)host.send('gesture',['end',e.screenX,e.screenY,drop])
+  else{
+   previewPaperReturn(false)
+   if(drop&&paperDropInside(e.clientX,e.clientY))back()
+  }
  }
  if(!host){
   root.style.left=Math.max(0,innerWidth-350-index%6*24)+'px'

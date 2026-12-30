@@ -1,7 +1,7 @@
 const {app,BrowserWindow,ipcMain,Menu,screen,Tray,nativeImage,nativeTheme}=require('electron')
 const path=require('path'),fs=require('fs')
 const minimum={width:370,height:390},small={width:108,height:106}
-let win,expanded,pinTimer,gesture,tray
+let vault,win,expanded,pinTimer,gesture,tray
 let capturing=false,quitting=false,sessionEnding=false
 const stateFile=path.join(app.getPath('userData'),'window.json')
 const clamp=(n,min,max)=>Math.min(Math.max(min,n),Math.max(min,max))
@@ -72,12 +72,14 @@ function saveBounds(){
  try{fs.writeFileSync(stateFile,JSON.stringify(bounds))}catch{}
 }
 function collapseToPet(){
+ if(vault?.show())return
  if(!win||win.isDestroyed())return
  if(win.isMinimized())win.restore()
  fold(true)
  if(!win.isVisible())win.show()
 }
 function reveal(expand){
+ if(vault?.show())return
  if(!win||win.isDestroyed())return
  if(win.isMinimized())win.restore()
  if(expand)fold(false)
@@ -130,6 +132,7 @@ function refreshTrayIcon(){
 function trayMenu(){
  const folded=!!expanded
  return Menu.buildFromTemplate([
+  ...(vault?.enabled()&&!vault.locked()?[{label:'立即锁定',click:()=>vault.lock()}]:[]),
   {label:'打开主窗口',click:()=>reveal(true)},
   {label:'收起为桌面宠物',enabled:!folded||!win.isVisible(),click:()=>collapseToPet()},
   {label:'隐藏到托盘',enabled:!!win&&!win.isDestroyed()&&win.isVisible(),click:()=>{
@@ -155,14 +158,19 @@ function createTray(){
 if(!app.requestSingleInstanceLock())app.quit()
 else app.whenReady().then(()=>{
  Menu.setApplicationMenu(process.platform==='darwin'?Menu.buildFromTemplate([{role:'appMenu'},{role:'editMenu'},{role:'windowMenu'}]):null)
- win=new BrowserWindow({...position(),minWidth:minimum.width,minHeight:minimum.height,maximizable:false,frame:false,transparent:true,hasShadow:false,skipTaskbar:true,icon:path.join(__dirname,'icon.png'),webPreferences:{preload:path.join(__dirname,'preload.cjs'),sandbox:true,backgroundThrottling:false}})
+ win=new BrowserWindow({...position(),show:false,minWidth:minimum.width,minHeight:minimum.height,maximizable:false,frame:false,transparent:true,hasShadow:false,skipTaskbar:true,icon:path.join(__dirname,'icon.png'),webPreferences:{preload:path.join(__dirname,'preload.cjs'),sandbox:true,backgroundThrottling:false}})
  win.setSkipTaskbar(true)
- require('./storage.cjs')(win)
- require('./assist.cjs')(win,()=>!!expanded)
- require('./pet-menu.cjs')(win,()=>!!expanded,()=>capturing,action=>{
+ let flush
+ vault=require('./vault.cjs')(win,{quitting:()=>quitting,quit:requestQuit,capturing:()=>capturing,flush:()=>flush?.()})
+ flush=require('./storage.cjs')(win,vault)
+ require('./updates.cjs').install(win)
+ require('./portable.cjs').install(win)
+ require('./dav.cjs')(win)
+ require('./assist.cjs')(win,()=>!!expanded,vault)
+ require('./pet-menu.cjs')(win,()=>!!expanded,()=>capturing,vault,action=>{
   if(action==='hide'){saveBounds();return win.hide()}
   if(action==='quit')return requestQuit()
-  if(action!=='pin')reveal(true)
+  if(!['pin','pat','feed'].includes(action))reveal(true)
   if(action!=='expand')win.webContents.send('pet-action',action)
  })
  win.webContents.setWindowOpenHandler(()=>({action:'deny'}))
@@ -213,10 +221,10 @@ else app.whenReady().then(()=>{
  gesture=createGesture(win,minimum,()=>!!expanded)
  require('./meeting-ai.cjs')(win)
  require('./screen-share.cjs')(win)
- require('./stickies.cjs')(win,fit,createGesture)
+ require('./stickies.cjs')(win,fit,createGesture,()=>!!expanded)
  require('./pets.cjs')(win)
  win.webContents.on('render-process-gone',()=>{capturing=false})
- win.loadFile('index.html')
+ vault.start()
  createTray()
  nativeTheme.on('updated',refreshTrayIcon)
  if(process.platform==='win32')setInterval(refreshTrayIcon,3000).unref()

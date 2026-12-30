@@ -108,8 +108,127 @@ const taskBoard=(()=>{
    save();close(()=>listing())
   },'apply',true))
  }
+ // A drag can either reorder the source list or move to an explicit date.
+ let picker,tip,over,monthTimer,monthButton
+ function clearTarget(){
+  over?.classList.remove('move-date-target')
+  over=null
+  clearTimeout(monthTimer);monthButton=null
+ }
+ function stopDates(){
+  clearTarget();picker?.remove();tip?.remove();picker=tip=null
+  $('main').classList.remove('date-drag')
+ }
+ function startDates(){
+  const main=$('main')
+  main.classList.add('date-drag')
+  tip=el('div','move-tip','拖到日期组，或移到「日历」选日期')
+  main.append(tip)
+ }
+ function moveDate(t,key){
+  if(!db.tasks.includes(t)||t.day===key)return
+  if(key&&t.repeat==='weekday'&&[0,6].includes(localDay(key).getDay()))return say('工作日重复任务只能安排在周一至周五')
+  if(!key&&(t.time||t.repeat)){
+   const {body,actions,close}=calendarCard(null,'移到未安排','calendar-days')
+   body.append(el('div','batch-warning','取消日期也会移除这项任务的提醒和重复周期。'))
+   actions.append(btn(null,'取消',()=>close(),'',true),btn(null,'确认移除',()=>close(apply),'apply',true))
+  }else apply()
+  function apply(){
+   if(!db.tasks.includes(t))return
+   const before={...t}
+   const undo=()=>{
+    for(const name of ['day','time','repeat','lead','monthDay','snooze','alerted','preAlerted','demo']){
+     if(Object.hasOwn(before,name))t[name]=before[name];else delete t[name]
+    }
+    reveal(t)
+   }
+   applyAlarm(t,{...t,day:key,monthDay:undefined})
+   delete t.demo
+   if(!save()){undo();window.workday?.sync();return}
+   reveal(t);listing()
+   const target=[...article.querySelectorAll('.task-unit')].find(n=>n.task===t)
+   target?.scrollIntoView({block:'nearest'})
+   say(key?'已移至 '+formatDay(key):'已移至未安排',undo)
+  }
+ }
+ function openMonth(month){
+  if(!picker){
+   picker=el('div','move-calendar')
+   calTheme(picker)
+   $('main').append(picker)
+   const nav=$('nav')
+   picker.style.top=nav.offsetTop+nav.offsetHeight+5+'px'
+  }
+  picker.month=month
+  picker.replaceChildren(monthGrid(month,()=>{},moving.task.day,false))
+ }
+ function dateTarget(node){
+  const task=moving?.task
+  if(!task)return
+  const nav=node.closest('nav button[data-tab="4"]')
+  if(nav){
+   if(!picker)openMonth(startMonth(new Date()))
+   return {node:nav,pick:true,label:'拖到日期上松手 · 悬停箭头切换月份'}
+  }
+  if(picker){
+   const button=node.closest('.cal-navbar button')
+   if(button&&picker.contains(button)){
+    if(monthButton!==button){
+     clearTarget();monthButton=button
+     monthTimer=setTimeout(()=>{
+      if(!picker||monthButton!==button)return
+      const m=picker.month
+      const next=button.title==='今天'?startMonth(new Date()):new Date(m.getFullYear(),m.getMonth()+(button.title==='上个月'?-1:1),1)
+      if(next.getFullYear()>=1000&&next.getFullYear()<=9999)openMonth(next)
+     },650)
+    }
+    return {node:button,wait:true,label:'悬停切换月份'}
+   }
+   const cell=node.closest('.cal-cell[data-day]')
+   if(cell&&picker.contains(cell))return {node:cell,key:cell.dataset.day}
+   if(node.closest('nav')){picker.remove();picker=null}
+   return
+  }
+  const section=node.closest('.task-bucket')
+  if(!section||section.contains(moving.node))return
+  const unit=node.closest('.task-unit')
+  const key=unit?.task.day||section.querySelector('.task-unit')?.task.day
+  return {node:unit||section.querySelector('.bucket-title'),key}
+ }
+ document.addEventListener('dragover',e=>{
+  if(!moving?.task)return
+  const target=dateTarget(e.target)
+  if(!target){
+   clearTarget()
+   tip.textContent=picker?'拖到日期上松手 · 移回待办标签退出':'拖到日期组，或移到「日历」选日期'
+   return
+  }
+  e.preventDefault();e.stopPropagation()
+  e.dataTransfer.dropEffect=target.wait?'none':'move'
+  if(!target.wait){
+   if(over!==target.node){
+    clearTarget();over=target.node;over.classList.add('move-date-target')
+   }
+   if(monthButton){clearTimeout(monthTimer);monthButton=null}
+  }
+  highlight?.classList.remove('drop-up','drop-down');highlight=null
+  tip.textContent=target.label||(target.key?'移至 '+formatDay(target.key):'移到未安排')
+ },true)
+ document.addEventListener('drop',e=>{
+  if(!moving?.task)return
+  const target=dateTarget(e.target)
+  if(!target)return
+  const task=moving.task
+  e.preventDefault();e.stopPropagation()
+  resetDrag()
+  if(target.pick)chooseDay(task.day,task.text,key=>moveDate(task,key))
+  else if(!target.wait)moveDate(task,target.key)
+ },true)
+ document.addEventListener('dragend',()=>{if(moving)resetDrag()},true)
+
  let moving,highlight
  function resetDrag(){
+  stopDates()
   moving?.node.classList.remove('moving')
   highlight?.classList.remove('drop-up','drop-down')
   moving=highlight=null
@@ -129,20 +248,22 @@ const taskBoard=(()=>{
   }
   listing()
  }
- function draggable(node,handle,items,index,section=false){
+ function draggable(node,handle,items,index,section=false,sortable=true){
   handle.draggable=true
-  if(!section)handle.title='拖动排序，或按 Alt + ↑ / ↓'
-  handle.ondragstart=e=>{
-   if(e.target!==handle)return
+  if(!section)handle.title=sortable?'拖到日期组或日历改期，组内拖动排序':'拖到日期组或日历改期'
+  const start=e=>{
+   if(section&&e.target!==handle)return
    e.stopPropagation()
-   moving={node,items,index}
+   moving={node,items,index,task:section?null:items[index]}
+   if(!section)startDates()
    e.dataTransfer.effectAllowed='move'
    e.dataTransfer.setData('text/plain','')
    node.classList.add('moving')
   }
+  handle.ondragstart=start
   handle.ondragend=resetDrag
   handle.onkeydown=e=>{
-   if(!e.altKey||!['ArrowDown','ArrowUp'].includes(e.key))return
+   if(!sortable||!e.altKey||!['ArrowDown','ArrowUp'].includes(e.key))return
    e.preventDefault()
    const before=items[index]
    let to=index+(e.key==='ArrowUp'?-1:1)
@@ -155,7 +276,7 @@ const taskBoard=(()=>{
   }
   handle.itemRef=items[index]
   node.ondragover=e=>{
-   if(!moving||moving.items!==items||moving.index===index)return
+   if(!sortable||!moving||moving.items!==items||moving.index===index)return
    e.preventDefault();e.stopPropagation()
    if(highlight!==node){
     highlight?.classList.remove('drop-up','drop-down')
@@ -164,7 +285,7 @@ const taskBoard=(()=>{
    }
   }
   node.ondrop=e=>{
-   if(!moving||moving.items!==items)return
+   if(!sortable||!moving||moving.items!==items)return
    e.preventDefault();e.stopPropagation()
    const from=moving.index
    resetDrag()
@@ -191,10 +312,12 @@ const taskBoard=(()=>{
    flag.title=ranks[t.priority]+'优先级'
    text.prepend(flag)
   }
-  if(tab===0&&sort==='manual'&&items.length>1){
+  if(tab===0){
    const grip=btn('grip-vertical','拖动排序',()=>{},'drag-task')
    row.append(grip)
-   draggable(wrap,grip,items,i)
+   draggable(wrap,grip,items,i,false,sort==='manual')
+   text.draggable=true
+   text.ondragstart=grip.ondragstart
   }
   if(!t.subtasks?.length)return wrap
   const panel=el('div','child-items'),hidden=query?searchCollapsed:collapsed

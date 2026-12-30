@@ -1,4 +1,4 @@
-function buildPetMenu({desktop=false,pin=false,busy=false},choose){
+function buildPetMenu({desktop=false,pin=false,busy=false,lock=false},choose){
  const menu=document.createElement('div')
  menu.className='pet-popup'
  menu.setAttribute('role','menu')
@@ -24,6 +24,11 @@ function buildPetMenu({desktop=false,pin=false,busy=false},choose){
  const divider=()=>menu.append(document.createElement('hr'))
  const open=item('expand','展开 Paperday','cat','#6085c1')
  open.insertAdjacentHTML('beforeend',icons['chevron-right'])
+
+ const pair=document.createElement('div')
+ pair.className='pet-pair'
+ pair.append(item('pat','摸摸','heart','#d67388'),item('feed','投喂','cake','#b77b39'))
+ menu.append(pair)
  divider()
  item('task','新建待办','circle-plus','#537fca')
  item('note','新建便签','sticky-note','#c58a38')
@@ -33,6 +38,7 @@ function buildPetMenu({desktop=false,pin=false,busy=false},choose){
  item('pets','更换宠物','paw-print','#cb8060')
  if(desktop){
   item('pin','窗口置顶','pin','#6389c3')
+  if(lock)item('lock','立即锁定','lock-keyhole','#6389c3')
   item('hide','隐藏到托盘','panel-top-close','#7989a1')
   divider()
   item('quit','退出 Paperday','power','#c75858')
@@ -51,7 +57,7 @@ function buildPetMenu({desktop=false,pin=false,busy=false},choose){
 if(window.choosePetItem){
  const q=new URLSearchParams(location.search)
  document.body.classList.toggle('night',q.get('dark')==='1')
- const menu=buildPetMenu({desktop:true,pin:q.get('pin')==='1',busy:q.get('busy')==='1'},window.choosePetItem)
+ const menu=buildPetMenu({desktop:true,lock:q.get('lock')==='1',pin:q.get('pin')==='1',busy:q.get('busy')==='1'},window.choosePetItem)
  document.body.append(menu)
  menu.tabIndex=-1;menu.focus()
  document.addEventListener('pointerdown',e=>{if(!menu.contains(e.target))window.choosePetItem(null)})

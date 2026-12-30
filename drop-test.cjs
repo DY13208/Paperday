@@ -1,0 +1,96 @@
+const {_electron}=require('playwright-core'),fs=require('fs'),path=require('path'),assert=require('node:assert/strict')
+;(async()=>{
+ const dir=fs.mkdtempSync(path.resolve('build/drop-'))
+ const app=await _electron.launch({executablePath:path.resolve('dist/Paperday/Paperday.exe'),args:['--user-data-dir='+dir]})
+ try{
+ const p=await app.firstWindow(),errors=[]
+ p.setDefaultTimeout(5200)
+ p.on('pageerror',e=>{console.log(e.message);errors.push(e)})
+ const shot=async name=>{await p.waitForTimeout(320);await p.screenshot({path:'build/drop-'+name+'.png',scale:'css'})}
+ await p.waitForSelector('.bucket-title')
+ await app.evaluate(({BrowserWindow,screen})=>{
+  const {x,y}=screen.getPrimaryDisplay().workArea
+  BrowserWindow.getAllWindows()[0].setBounds({x:x+40,y:y+50,width:460,height:650})
+ })
+ const [today,tomorrow,other]=await p.evaluate(()=>{
+  const day=n=>{const d=new Date();d.setDate(d.getDate()+n);return dayKey(d)}
+  db.tasks=[{text:'整理本周的灵感',s:0,g:0,day:day(0)},{text:'给绿植浇水',s:0,g:1,day:day(1)},{text:'准备项目汇报',s:0,g:2,day:day(4),time:'10:15',repeat:'weekly',lead:5},{text:'更新行程',s:0,g:7}]
+  save();render();return [day(0),day(1),day(4)]
+ })
+ const task=p.locator('.row [title="准备项目汇报"]')
+ const get=()=>p.evaluate(()=>db.tasks.find(t=>t.text==='准备项目汇报'))
+ await task.dragTo(p.locator('[data-bucket=tomorrow] .bucket-title'))
+ assert.equal((await get()).day,tomorrow);await p.click('#toast button')
+ assert.equal((await get()).day,other)
+ await task.dragTo(p.locator('[data-bucket=today] .task-unit'))
+ assert.equal((await get()).day,today);await p.click('#toast button')
+ console.log('PASS moving between groups and undo')
+ async function move(loc,w=p){
+  const r=await loc.boundingBox();assert(r)
+  await w.mouse.move(r.x+r.width/2,r.y+r.height/2,{steps:12});await w.mouse.move(r.x+r.width/2+1,r.y+r.height/2)
+ }
+ await p.waitForTimeout(400)
+ await move(task);await p.mouse.down()
+ await move(p.locator('nav [data-tab="4"]'))
+ await p.waitForSelector('.move-calendar')
+ const before=await p.innerText('.move-calendar strong')
+ await move(p.locator('.move-calendar [title="下个月"]'))
+ await p.waitForFunction(b=>document.querySelector('.move-calendar strong')?.textContent!==b,before,{timeout:3000})
+ const target=p.locator('.move-calendar [data-day]').nth(12)
+ const date=await target.getAttribute('data-day')
+ await move(target)
+ await shot('calendar')
+ await p.mouse.up();await p.waitForTimeout(220)
+ const t=await get()
+ assert.equal(t.day,date);assert.equal(t.time,'10:15');assert.equal(t.repeat,'weekly');assert.equal(t.lead,5)
+ console.log('PASS drag via calendar tab, month hover and day drop')
+ await p.click('nav [data-tab="3"]')
+ const tape=p.locator('.pull-tape').first()
+ await tape.waitFor()
+ await move(tape);await p.mouse.down();await p.mouse.move(385,185,{steps:5})
+ await p.keyboard.press('Escape');await p.mouse.move(650,220);await p.mouse.up()
+ assert.equal(await p.evaluate(()=>!!db.notes[0].desk||!!document.querySelector('.paper-ghost')),false)
+ await p.click('.note .copy');await p.waitForSelector('.ProseMirror')
+ await p.click('[title="全部便签"]')
+ console.log('PASS cancelled pull and regular note click')
+ await move(tape);await p.mouse.down();await p.mouse.move(399,270,{steps:10})
+ await shot('paper')
+ await p.mouse.move(660,270,{steps:12});await p.mouse.up()
+ await p.waitForFunction(()=>db.notes[0].desk,null,{timeout:3000})
+ await p.waitForTimeout(750)
+ const w=app.windows().find(w=>w.url().endsWith('paper.html'))
+ assert(w);await w.waitForSelector('.grip')
+ const bounds=()=>app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().endsWith('paper.html'))?.getBounds())
+ const b=await bounds()
+ console.log('Detached position',b)
+ assert(Math.abs(b.x+b.width/2-700)<12)
+ await move(w.locator('.handle.e'),w);await w.mouse.down()
+ await w.mouse.move(375,160);await w.mouse.up();await w.waitForTimeout(200)
+ assert((await bounds()).width>b.width)
+ await move(w.locator('.grip'),w);await w.mouse.down()
+ await w.mouse.move(240,40);await w.mouse.up();await w.waitForTimeout(200)
+ assert((await bounds()).x>b.x)
+ console.log('PASS resize and ordinary movement')
+ await move(w.locator('.grip'),w);await w.mouse.down()
+ const origin=await bounds()
+ await w.mouse.move(360-origin.x,420-origin.y)
+ await w.waitForTimeout(300)
+ assert(await p.evaluate(()=>document.querySelector('main').classList.contains('return-paper')))
+ await shot('return')
+ // Reproject the physical mouse location after the window moved.
+ const moved=await bounds()
+ await w.mouse.move(360-moved.x,420-moved.y)
+ await w.mouse.up()
+ await p.waitForTimeout(250)
+ await p.waitForFunction(()=>!db.notes[0].desk,null,{timeout:2800})
+ assert.equal(await bounds(),undefined)
+ assert.equal(errors.length,0)
+ console.log('PASS detach to desktop and return to main')
+ }finally{
+ await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().forEach(w=>w.destroy())).catch(()=>{})
+ await app.close()
+ }
+})().catch(e=>{console.error(e.stack.slice(0,760));process.exitCode=1})
+
+
+

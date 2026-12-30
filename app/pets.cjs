@@ -63,7 +63,7 @@ function readLocalPet(dir,slug,source,removable){
   if(mime&&buf.length<512*1024)previewDataUrl='data:'+mime+';base64,'+buf.toString('base64')
  }catch{}
  return {
-  slug,
+  slug,still:meta.still===true,
   id:typeof meta.id==='string'&&meta.id?meta.id:slug,
   displayName:typeof meta.displayName==='string'&&meta.displayName.trim()?meta.displayName.trim():slug,
   description:typeof meta.description==='string'?meta.description.trim():'',
@@ -174,6 +174,22 @@ module.exports=function setupPets(win){
   return fn(...args)
  }
 
+ ipcMain.handle('pets:importImage',guard(async(name,bytes,still)=>{
+  if(!(bytes instanceof Uint8Array)||bytes.length>MAX_SPRITE_BYTES)return {error:'图片过大'}
+  const buf=Buffer.from(bytes)
+  if(buf.length<24||mimeFromBytes(buf)!=='image/png'||buf.readUInt32BE(16)!==(still?192:1536)||
+     buf.readUInt32BE(20)%208||buf.readUInt32BE(20)<208||buf.readUInt32BE(20)>(still?208:1872))return {error:'图片规格错误'}
+  const slug='custom-'+require('crypto').randomUUID()
+  const dir=safeChild(paperdayDir,slug)
+  fs.mkdirSync(paperdayDir,{recursive:true})
+  fs.mkdirSync(dir)
+  try{
+   fs.writeFileSync(path.join(dir,'spritesheet.png'),buf)
+   fs.writeFileSync(path.join(dir,'pet.json'),JSON.stringify({displayName:String(name).slice(0,32),still:!!still,spritesheetPath:'spritesheet.png'}))
+   return {slug}
+  }catch(err){fs.rmSync(dir,{recursive:true,force:true});throw err}
+ }))
+
  ipcMain.handle('pets:listLocal',guard(async()=>{
   return scanLocal().map(({dir,spriteFile,...rest})=>rest)
  }))
@@ -188,7 +204,7 @@ module.exports=function setupPets(win){
   const mime=mimeFromBytes(buf)
   if(!mime)return {error:'不支持的精灵图格式'}
   return {
-   slug:found.slug,
+   slug:found.slug,still:found.still,
    displayName:found.displayName,
    description:found.description,
    source:found.source,

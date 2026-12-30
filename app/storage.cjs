@@ -1,6 +1,6 @@
 const {app,ipcMain,shell}=require('electron')
 const fs=require('fs'),path=require('path')
-module.exports=owner=>{
+module.exports=(owner,vault)=>{
  const dir=path.join(app.getPath('userData'),'daily-backups')
  const trusted=e=>e.sender===owner.webContents&&e.senderFrame===owner.webContents.mainFrame
  const day=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}
@@ -8,7 +8,7 @@ module.exports=owner=>{
  const file=name=>path.join(dir,name)
  const save=(name,raw)=>{
   const tmp=file(name+'.tmp')
-  fs.writeFileSync(tmp,raw,{mode:0o600})
+  fs.writeFileSync(tmp,vault.pack(name,raw),{mode:0o600})
   fs.renameSync(tmp,file(name))
  }
  let pending,timer
@@ -49,6 +49,7 @@ module.exports=owner=>{
   const files=names()
   if(fs.existsSync(file('latest.json')))files.unshift('latest.json')
   if(action==='list')return files.map(name=>({name,time:fs.statSync(file(name)).mtimeMs}))
-  if(action==='read'&&files.includes(arg))return fs.readFileSync(file(arg),'utf8')
+  if(action==='read'&&files.includes(arg))return vault.unpack(arg,fs.readFileSync(file(arg),'utf8'))
  })
+ return flush
 }

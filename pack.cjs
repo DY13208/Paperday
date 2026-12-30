@@ -2,6 +2,7 @@ const fs=require('fs'),path=require('path'),crypto=require('crypto'),yauzl=requi
 const exec=(cmd,args)=>require('child_process').execFileSync(cmd,args)
 require('./assets.cjs')
 exec(process.execPath,['composer/build.cjs'])
+const {version}=require('./app/package.json')
 const app='app/',read=f=>fs.readFileSync(app+f,'utf8')
 const addAI=require("./ai-pack.cjs")
 const html=read("index.html").replace('<script src="ai/media.js"></script>','').replace('src="brand-mark.png"','src="data:image/png;base64,'+fs.readFileSync(app+'brand-mark.png').toString('base64')+'"').replace('<link rel="stylesheet" href="recording.css">',()=>'<style>'+read('recording.css')+'</style>').replace('<link rel="stylesheet" href="calendar.css">',()=>'<style>'+read('calendar.css')+'</style>').replace('<link rel="stylesheet" href="style.css">',()=>'<style>'+read('style.css').replace('nunito.woff2','data:font/woff2;base64,'+fs.readFileSync('app/nunito.woff2').toString('base64')).replace('pen.woff2','data:font/woff2;base64,'+fs.readFileSync('app/pen.woff2').toString('base64')).replace('parisienne.woff2','data:font/woff2;base64,'+fs.readFileSync('app/parisienne.woff2').toString('base64'))+'</style>').replace(/<script src="(.*?)"><\/script>/g,(_,file)=>'<script>'+read(file)+'</script>')
@@ -31,14 +32,14 @@ async function win(){
  addAI('win-x64',(src,f)=>{const target=base+'/resources/app/ai/'+f;fs.mkdirSync(path.dirname(target),{recursive:true});fs.copyFileSync(src,target)})
  const staged='build/Paperday-new.exe'
  fs.copyFileSync(exe,staged)
- exec('node_modules/rcedit/bin/rcedit-x64.exe',[staged,'--set-icon','build/icon.ico','--set-version-string','ProductName','Paperday','--set-version-string','FileDescription','Paperday','--set-version-string','OriginalFilename','Paperday.exe','--set-product-version','1.0.0'])
+ exec('node_modules/rcedit/bin/rcedit-x64.exe',[staged,'--set-icon','build/icon.ico','--set-version-string','ProductName','Paperday','--set-version-string','FileDescription','Paperday','--set-version-string','OriginalFilename','Paperday.exe','--set-product-version',version,'--set-file-version',version])
  const previous='build/Paperday-previous-'+Date.now()+'.exe'
  fs.renameSync(exe,previous)
  try{fs.renameSync(staged,exe)}catch(err){fs.renameSync(previous,exe);throw err}
  const z=new yazl.ZipFile()
  for(const f of fs.readdirSync(base,{recursive:true})){
  const file=path.join(base,f)
- if(fs.statSync(file).isFile()&&!file.endsWith('.original'))z.addFile(file,'Paperday/'+f.replaceAll('\\','/'),{compressionLevel:3})
+ if(fs.statSync(file).isFile()&&!file.endsWith('.original')&&!file.endsWith('.log'))z.addFile(file,'Paperday/'+f.replaceAll('\\','/'),{compressionLevel:3})
  }
  await finish(z,'Windows-x64')
 }
@@ -57,7 +58,7 @@ async function mac(arch){
  stream.on('error',reject);stream.on('data',b=>parts.push(b));stream.on('end',()=>{
  let b=Buffer.concat(parts)
  if(f==='Paperday.app/Contents/Info.plist'){
- b=Buffer.from(b.toString().replace('This app needs access to the microphone','录制语音和会议时采集麦克风声音').replace('This app needs access to the camera','选用摄像头录制会议视频').replace('This app needs access to audio capture','在共享屏幕时录制系统声音').replace(/(<key>CFBundle(?:Display)?Name<\/key>\s*<string>)Electron/g,'$1Paperday').replace('com.github.Electron','local.paperday.desktop').replaceAll('45.8.2','1.0.0'))
+ b=Buffer.from(b.toString().replace('This app needs access to the microphone','录制语音和会议时采集麦克风声音').replace('This app needs access to the camera','选用摄像头录制会议视频').replace('This app needs access to audio capture','在共享屏幕时录制系统声音').replace(/(<key>CFBundle(?:Display)?Name<\/key>\s*<string>)Electron/g,'$1Paperday').replace('com.github.Electron','local.paperday.desktop').replaceAll('45.8.2',version))
  }
  if(f==='Paperday.app/Contents/Resources/electron.icns'){
  const png=fs.readFileSync('app/icon.png'),header=Buffer.alloc(16)

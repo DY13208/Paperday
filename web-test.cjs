@@ -32,10 +32,11 @@ try {
  assert.equal(await p.locator('.row').count(),6)
  await click('撤销');assert.equal(await p.locator('.row').count(),1)
  await click('便签');await click('新建便签');await click('浮出便签')
- await p.fill('.sheet textarea','浮窗测试')
- assert.equal(await p.inputValue('.edit textarea'),'浮窗测试')
+ await p.fill('.sheet .ProseMirror','浮窗测试')
+ assert.equal(await p.innerText('.edit .ProseMirror'),'浮窗测试')
  await p.locator('.grip').dblclick()
  assert.equal(await p.locator('.floating').count(),0)
  console.log('Offline HTML test passed')
 }finally{await browser.close()}
 })()
+

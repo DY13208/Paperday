@@ -76,6 +76,7 @@
   clearTimeout(timer);timer=null
   if(!sprite||!document.body.classList.contains('folded'))return
   drawFrame()
+  if(sprite.cols===1)return
   const def=STATES[animState]||STATES.idle
   const delay=def.times[frame%def.times.length]||180
   timer=setTimeout(()=>{
@@ -103,7 +104,7 @@
 
  function renderSprite(img,meta){
   stopAnim()
-  const cols=8
+  const cols=meta.still?1:8
   const cellW=Math.max(1,Math.round(img.naturalWidth/cols))
   const rows=Math.max(1,Math.round(img.naturalHeight/(cellW*208/192)))
   const cellH=Math.max(1,Math.round(img.naturalHeight/rows))
@@ -164,7 +165,7 @@
  function refreshTitle(){
   const count=db.tasks.filter(t=>t.s===0).length
   badge.textContent=count>99?'99+':count||'✓'
-  pet.title='展开 Paperday · '+activeName+' · '+count+' 项待办 · 可拖动 · 右键菜单'
+  pet.title='展开 Paperday · '+activeName+' · '+count+' 项待办 · Shift + 单击摸摸 · 可拖动 · 右键菜单'
   pet.setAttribute('aria-label',pet.title)
  }
 
@@ -210,6 +211,7 @@
  }
  native?.onFold(display)
  function petAction(action){
+  if(action==='feed'||action==='pat'){lastHello=Date.now();window.petLife?.interact(action);return}
   if(action==='pin'){tools.querySelector('.lucide-pin').parentNode.click();return}
   if(!native)display(false)
   if(action==='expand')return
@@ -227,6 +229,8 @@
  if(native)native.onPetAction(petAction)
  pet.oncontextmenu=e=>{
   e.preventDefault()
+  lastHello=Date.now()
+  window.taskAssistant?.dismissChat()
   if(native)return native.openPetMenu(appDark)
   const pop=buildPetMenu({},id=>{pop.hidePopover();if(id)petAction(id)})
   pop.popover='auto'
@@ -244,7 +248,7 @@
  main.addEventListener('dblclick',e=>{
   if(!e.target.closest('input,button,textarea,select,aside,#menu,#toast,.note,form,.row,nav,.handle,.calendar-view,#studio,#record-status,.mode-tabs'))request(true)
  })
- pet.onclick=e=>{if(!blockClick||!e.detail)request(false);blockClick=false}
+ pet.onclick=e=>{if(!blockClick||!e.detail)e.shiftKey?petAction('pat'):request(false);blockClick=false}
 
  function begin(e,d){
   if(e.button!==0||gesture||!e.isPrimary)return
@@ -302,7 +306,7 @@
  pet.addEventListener('pointerenter',()=>{
   if(Date.now()-lastHello<90000||!document.body.classList.contains('folded'))return
   const wait=setTimeout(()=>{
-   if(!hovering||gesture||!document.body.classList.contains('folded'))return
+   if(Date.now()-lastHello<90000||!hovering||gesture||!document.body.classList.contains('folded'))return
    lastHello=Date.now()
    const tasks=db.tasks.filter(t=>t.s===0)
    const next=tasks.map(t=>t.snooze||new Date(t.day+'T'+t.time).getTime()).filter((n,i)=>!tasks[i].alerted&&n>Date.now()).sort((a,b)=>a-b)[0]

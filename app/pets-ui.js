@@ -97,8 +97,8 @@
    const c=el('canvas','pet-thumb-canvas')
    c.width=96;c.height=104
    const cx=c.getContext('2d')
-   const isStrip=img.naturalWidth>img.naturalHeight*2
-   const cols=isStrip?Math.max(1,Math.round(img.naturalWidth/(img.naturalHeight*192/208))):8
+   const isStrip=img.naturalWidth!==1536&&img.naturalWidth>img.naturalHeight*2
+   const cols=img.naturalWidth===192&&img.naturalHeight===208?1:isStrip?Math.max(1,Math.round(img.naturalWidth/(img.naturalHeight*192/208))):8
    const cellW=Math.max(1,Math.round(img.naturalWidth/cols))
    const rows=isStrip?1:Math.max(1,Math.round(img.naturalHeight/(cellW*208/192)))
    const cellH=Math.max(1,Math.round(img.naturalHeight/rows))
@@ -185,13 +185,14 @@
   }
 
   localView.replaceChildren()
+  window.petLife?.mount(localView,refreshLocal)
   if(!api){
    const note=el('div','pet-meta')
    note.textContent='当前为网页单文件版，仅支持内置纸猫；在桌面版中可一键下载 5,400+ 只 Petdex 动画宠物（无需 Codex）。'
    localView.append(note)
   }else{
    const tip=el('div','pet-meta')
-   tip.textContent='已发现 '+(localPets.length+1)+' 只本地宠物 · 无需安装 Codex，点「Petdex 图库」可在线下载更多'
+   tip.textContent='本地宠物 · '+(localPets.length+1)
    localView.append(tip)
   }
   localView.append(grid)

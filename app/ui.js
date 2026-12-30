@@ -10,7 +10,7 @@ const article=$('article'),bar=$('#bar'),footer=$('footer'),menu=$('#menu'),toas
 const sample={tasks:['整理本周的项目计划','给阳台的绿植浇水','读完手边的书，记两句摘抄','下班路上买牛奶和面包','整理桌面'].map((text,i)=>({demo:true,text,g:[0,1,2,1,0][i],s:i===4?2:0})),notes:[{demo:true,title:'周末去湖边',text:'带上相机和野餐垫，沿湖走走。\n如果天气好，就等一场日落。',color:0,star:true}]}
 let db,readFailure=false
 try{
- db=JSON.parse(localStorage.getItem(key)||'null')||sample
+ db=JSON.parse(privateData.storage.getItem(key)||'null')||sample
  if(!Array.isArray(db.tasks)||!Array.isArray(db.notes))throw Error()
 }catch{
  db={tasks:[],notes:[]};readFailure=true
@@ -23,16 +23,16 @@ function say(text,undo){
  if(undo)toast.append(btn(null,'撤销',()=>{undo();toast.hidden=true;save();render()},'',true))
  timer=setTimeout(()=>toast.hidden=true,4500)
 }
-function save(source){
+function save(source,point){
  for(const n of db.notes)if(!n.id)n.id=crypto.randomUUID()
- syncPapers(source)
+ syncPapers(source,point)
  try{
   if(readFailure){
-   const previous=localStorage.getItem(key)
-   if(previous)localStorage.setItem(key+'-unreadable-'+Date.now(),previous)
+   const previous=privateData.storage.getItem(key)
+   if(previous)privateData.storage.setItem(key+'-unreadable-'+Date.now(),previous)
    readFailure=false
   }
-  localStorage.setItem(key,JSON.stringify(db))
+  privateData.storage.setItem(key,JSON.stringify(db))
  }catch{say('保存失败，请导出备份');return false}
  window.workday?.sync();window.petController?.refresh()
  library.snapshot()
@@ -63,6 +63,7 @@ document.addEventListener('pointerdown',e=>{if(!menu.contains(e.target)&&!catego
 article.onscroll=hideMenu
 window.onresize=hideMenu
 async function backup(){
+ if(window.desktop&&!confirm('导出的 JSON 包含明文待办、便签和图片。确定导出到本机吗？'))return
  let raw;try{raw=await library.exportCopy()}catch{return say('无法读取便签图片，请检查存储')}
  const a=el('a');a.download='Paperday-'+new Date().toISOString().slice(0,10)+'.json'
  a.href=URL.createObjectURL(new Blob([raw],{type:'application/json'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
@@ -71,12 +72,24 @@ $('#file').onchange=async e=>{
  const file=e.target.files[0];if(!file)return
  e.target.value=''
  try{
- const data=JSON.parse(await file.text())
- if(!library.valid(data))throw Error()
- await RichNote.importImages(data)
- const old=db;db={...db,...mergeCategories(data),notes:old.notes.concat(data.notes.map(n=>({...n,id:crypto.randomUUID(),desk:false})))}
- save();go(0);say('已合并导入',()=>{db=old;editing=note=null})
+ if(file.size>128*1024*1024)return say('备份超过 128 MB')
+ const raw=await file.text(),data=JSON.parse(raw)
+ if(data?.format==='paperday-backup-encrypted-v1'||/\.paperday$/i.test(file.name)){
+  if(!window.desktop)return say('请使用桌面版打开加密备份')
+  return portableBackup(raw)
+ }
+ await mergeBackup(data)
  }catch{say('无法读取这份备份')}
+}
+async function mergeBackup(data){
+ if(!library.valid(data))throw Error('备份格式错误')
+ const old=db
+ mergeCategories(data)
+ await RichNote.importImages(data)
+ if(old!==db)throw Error('本机内容发生变化，请重新导入')
+ db={...db,...mergeCategories(data),notes:old.notes.concat(data.notes.map(n=>({...n,id:crypto.randomUUID(),desk:false})))}
+ if(!save()){db=old;syncPapers();throw Error('本机保存失败，请检查可用空间')}
+ go(0);say('已合并导入',()=>{db=old;editing=note=null})
 }
 function clearDemo(){
  const old=db
@@ -96,8 +109,9 @@ function showTools(open,data=false){
  const entries=data?[
   btn('arrow-left','返回工具菜单',back,'tool-back',true),
   btn('trash-2','回收站',library.trash,'',true),
-  ...(window.desktop?[btn('history','自动备份',library.backups,'',true)]:[]),
-  btn('download','导出备份',backup,'',true),
+  ...(window.desktop?[btn('cloud','WebDAV 同步',paperDav.open,'',true),btn('history','自动备份',library.backups,'',true)]:[]),
+  ...(window.desktop?[btn('lock-keyhole','导出加密备份',()=>portableBackup(),'',true)]:[]),
+  btn('download',window.desktop?'导出明文 JSON':'导出备份',backup,'',true),
   btn('upload','合并导入',()=>$('#file').click(),'',true),
   ...([...db.tasks,...db.notes].some(t=>t.demo)?[btn('trash-2','清除示例',clearDemo,'danger',true)]:[])
  ]:toolItems
@@ -166,7 +180,7 @@ function taskRow(t){
  row.append(btn(t.s===2?'check':null,t.s===2?'恢复待办':'标记完成',()=>move(t,t.s===2?0:2),'box'),
  btn(null,t.text,edit,'grow',true),
  category(t.g,g=>{t.g=g;save();listing();if(editing===t){editGroup=g;compose()}}),
- btn('ellipsis','更多操作',e=>popup(e.currentTarget,[['pencil','编辑',edit],...(t.s===0?[['target','番茄专注',()=>workday.open(t)]]:[]),t.s===0?['clock-3','暂缓',()=>move(t,1)]:['rotate-ccw','恢复待办',()=>move(t,0)],['calendar-days',t.day?'更改日期':'安排日期',()=>scheduleTask(t)],['list-checks','优先级与子任务',()=>taskBoard.details(t)],...(t.s===2?[]:[['alarm-clock','提醒与重复',()=>editAlarm(t)]]),['trash-2','删除',()=>remove(t,db.tasks),'danger']])))
+ btn('ellipsis','更多操作',e=>popup(e.currentTarget,[['pencil','编辑',edit],...(t.s===0?[['target','番茄专注',()=>workday.open(t)],...(window.desktop?[['sparkles','AI 拆解任务',()=>paperAI.split(t)]]:[])]:[]),t.s===0?['clock-3','暂缓',()=>move(t,1)]:['rotate-ccw','恢复待办',()=>move(t,0)],['calendar-days',t.day?'更改日期':'安排日期',()=>scheduleTask(t)],['list-checks','优先级与子任务',()=>taskBoard.details(t)],...(t.s===2?[]:[['alarm-clock','提醒与重复',()=>editAlarm(t)]]),['trash-2','删除',()=>remove(t,db.tasks),'danger']])))
  if(t.recording){
   const attachment=btn('headphones','回放会议记录',()=>meeting.open(t.recording),'icon replay-task')
   row.insertBefore(attachment,row.querySelector('.tag'))
@@ -231,6 +245,7 @@ function noteRow(n){
   const anchor={getBoundingClientRect:()=>({right:e.clientX+menu.offsetWidth,top:e.clientY,bottom:e.clientY})}
   popup(anchor,[[symbol,label,toggle],['circle-plus','转为待办',()=>noteToTask(n)]])
  }
+ attachPaperDrag(card,n)
  return card
 }
 function filterControl(){
@@ -254,6 +269,7 @@ function listing(){
  if(tab===3)article.append(...filtered.map(t=>noteRow(t)))
  else {taskBoard.renderTasks(filtered);taskBatch.sync()}
  if($('.filter-count'))$('.filter-count').textContent=filtered.length
+ window.paperGuide?.()
  if(!article.children.length){const empty=el('div','empty');empty.innerHTML=icons[query?'search':symbols[tab]];empty.append(query?'没有匹配的内容':tab===0&&taskFilter!==-1?'这个分类还没有待办':['待办清空啦，休息一下吧','没有暂缓的事项','还没有完成的事项','写下第一张便签吧'][tab]);article.append(empty)}
 }
 const draftLanguage=TaskLanguage.draft(),editLanguage=TaskLanguage.draft()
@@ -444,7 +460,7 @@ function render(){
  window.workday?.sync()
  $('main').classList.toggle('calendar-page',tab===4)
  if(tab===4){compose();showCalendar();return}
- if(note)bar.append(btn('arrow-left','全部便签',()=>{note=null;render()},'notes-back',true),el('small','save-status','自动保存'),btn('search','查找便签正文',()=>pageFind.open(article.querySelector('.rich-body'))))
+ if(note)bar.append(btn('arrow-left','全部便签',()=>{note=null;render()},'notes-back',true),el('small','save-status','自动保存'),...(window.desktop?[btn('sparkles','AI 便签助手',()=>paperAI.note(note))]:[]),btn('search','查找便签正文',()=>pageFind.open(article.querySelector('.rich-body'))))
  else if(searching){
  const input=el('input','grow');input.placeholder='搜索'+(tab===0&&taskFilter!==-1?db.categories[taskFilter].name+'分类的':'')+labels[tab];input.value=query;input.oninput=()=>{query=input.value;listing()}
  bar.append(input,btn(null,'搜全部',()=>openFinder(input.value),'find-all',true),btn('x','退出搜索',()=>go(tab)));input.focus()
@@ -462,16 +478,85 @@ document.addEventListener('keydown',e=>{
  if(e.key==='Escape'){if(!menu.hidden)hideMenu();else if(editing){editing=null;compose()}else go(tab)}
  if((e.ctrlKey||e.metaKey)&&e.key==='f'&&!note){e.preventDefault();searching=true;render()}
 })
+// Capture only after crossing the drag threshold so title and body clicks still open notes.
+function attachPaperDrag(card,n){
+ const tape=el('span','pull-tape')
+ tape.title='按住胶带拖出窗口，贴到桌面'
+ card.append(tape)
+ const main=$('main')
+ let drag,ghost,block=false
+ function escape(e){
+  if(e.key!=='Escape'||!drag)return
+  e.preventDefault();e.stopImmediatePropagation()
+  end({pointerId:drag.id,type:'cancel'})
+ }
+ card.addEventListener('pointerdown',e=>{
+  if(!e.isPrimary||e.button!==0||n.desk)return
+  if(e.target!==tape&&(card.classList.contains('edit')||e.target.closest('button:not(.copy,.grow),input,textarea')))return
+  block=false
+  drag={id:e.pointerId,x:e.clientX,y:e.clientY}
+  e.target.setPointerCapture(e.pointerId)
+  document.addEventListener('keydown',escape,true)
+ })
+ card.addEventListener('pointermove',e=>{
+  if(drag?.id!==e.pointerId)return
+  if(!ghost){
+   if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<7)return
+   block=true
+   ghost=el('div','paper-ghost',n.title||n.text.slice(0,32)||'无标题')
+   document.body.append(ghost)
+   card.classList.add('pulling')
+   main.classList.add('pulling-paper')
+  }
+  ghost.style.left=Math.max(0,Math.min(innerWidth-166,e.clientX-80))+'px'
+  ghost.style.top=Math.max(0,Math.min(innerHeight-54,e.clientY-18))+'px'
+ })
+ function end(e){
+  if(drag?.id!==e.pointerId)return
+  drag=null
+  document.removeEventListener('keydown',escape,true)
+  if(!ghost)return
+  ghost.remove();ghost=null
+  main.classList.remove('pulling-paper')
+  card.classList.remove('pulling')
+  const b=main.getBoundingClientRect()
+  if(e.type!=='pointerup'||!card.isConnected||n.desk||!db.notes.includes(n))return
+  if(e.clientX>=b.left&&e.clientX<=b.right&&e.clientY>=b.top&&e.clientY<=b.bottom)return
+  n.id??=crypto.randomUUID()
+  n.desk=true
+  const point={id:n.id,x:window.desktop?e.screenX:e.clientX,y:window.desktop?e.screenY:e.clientY}
+  if(!save(undefined,point)){n.desk=false;syncPapers();return}
+  listing()
+  say('已贴出 · 拖动胶带回到主窗口可收回')
+ }
+ for(const type of ['pointerup','pointercancel','lostpointercapture'])card.addEventListener(type,end)
+ card.addEventListener('click',e=>{if(block){e.stopPropagation();block=false}},true)
+}
+function paperDropInside(x,y){
+ const b=$('main').getBoundingClientRect()
+ return x>b.left+20&&x<b.right-20&&y>b.top+20&&y<b.bottom-20
+}
+function previewPaperReturn(on){
+ if(on)toast.hidden=true
+ $('main').classList.toggle('return-paper',on)
+}
+window.desktop?.onPaperReturn(previewPaperReturn)
+
 const floats=new Map()
-function syncPapers(source){
+function syncPapers(source,point){
  const current=db.notes.filter(n=>n.desk)
  if(window.desktop){
-  desktop.syncNotes(current.map(({id,title,text,rich,color,look})=>({id,title,text,rich,color,look:paperLook(look),night:appDark})),source)
+  desktop.syncNotes(current.map(({id,title,text,rich,color,look})=>({id,title,text,rich,color,look:paperLook(look),night:appDark})),source,point)
   return
  }
  for(const [id,p] of floats)if(!current.some(n=>n.id===id)){p.root.remove();floats.delete(id)}
  for(const n of current){
   if(!floats.has(n.id))floats.set(n.id,makePaper(patch=>applyPaper(n.id,patch),floats.size))
+  if(point?.id===n.id){
+   const {root}=floats.get(n.id)
+   root.style.left=Math.max(0,Math.min(innerWidth-root.offsetWidth,point.x-root.offsetWidth/2))+'px'
+   root.style.top=Math.max(0,Math.min(innerHeight-root.offsetHeight,point.y-20))+'px'
+  }
   if(source!==n.id)floats.get(n.id).update(n)
  }
 }

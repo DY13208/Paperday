@@ -1,6 +1,6 @@
 const {BrowserWindow,ipcMain,screen}=require('electron')
 const path=require('path')
-module.exports=(owner,folded,busy,run)=>{
+module.exports=(owner,folded,busy,vault,run)=>{
  let menu
  const dismiss=()=>{
   const old=menu
@@ -12,20 +12,21 @@ module.exports=(owner,folded,busy,run)=>{
   if(e.sender!==owner.webContents||!folded()||!owner.isVisible())return
   dismiss()
   const pet=owner.getBounds(),area=screen.getDisplayMatching(pet).workArea
+  const heightLimit=vault.enabled()?495:460
   const popup=menu=new BrowserWindow({
    parent:owner,frame:false,transparent:true,show:false,skipTaskbar:true,
    hasShadow:false,resizable:false,minimizable:false,maximizable:false,fullscreenable:false,
-   alwaysOnTop:owner.isAlwaysOnTop(),width:236,height:420,
+   alwaysOnTop:owner.isAlwaysOnTop(),width:236,height:heightLimit,
    webPreferences:{preload:path.join(__dirname,'pet-menu-preload.cjs'),sandbox:true,contextIsolation:true}
   })
   popup.webContents.setWindowOpenHandler(()=>({action:'deny'}))
   popup.webContents.on('will-navigate',event=>event.preventDefault())
   popup.on('blur',()=>{if(menu===popup)dismiss()})
   popup.on('closed',()=>{if(menu===popup)menu=null})
-  const query={dark:dark?'1':'0',pin:owner.isAlwaysOnTop()?'1':'0',busy:busy()?'1':'0'}
+  const query={lock:vault.enabled()?'1':'0',dark:dark?'1':'0',pin:owner.isAlwaysOnTop()?'1':'0',busy:busy()?'1':'0'}
   popup.loadFile(path.join(__dirname,'pet-menu.html'),{query}).then(()=>{
    if(menu!==popup||!folded())return
-   const width=236,height=Math.min(420,area.height)
+   const width=236,height=Math.min(heightLimit,area.height)
    const right=area.x+area.width
    const x=pet.x+pet.width+width<=right?pet.x+pet.width:pet.x-width
    const y=Math.min(pet.y+12,area.y+area.height-height)
@@ -36,7 +37,8 @@ module.exports=(owner,folded,busy,run)=>{
  ipcMain.on('pet-menu-select',(e,id)=>{
   if(!menu||e.sender!==menu.webContents)return
   dismiss()
-  if(!folded()||!['expand','task','note','calendar','voice','pets','pin','hide','quit'].includes(id))return
+  if(id==='lock'&&folded()&&vault.enabled())return vault.lock()
+  if(!folded()||!['pat','feed','expand','task','note','calendar','voice','pets','pin','hide','quit'].includes(id))return
   if(id==='voice'&&busy())return
   run(id)
  })

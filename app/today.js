@@ -3,10 +3,10 @@ window.workday=(()=>{
  const key='paperday-focus-v1'
  let data={log:[]},duration=25
  try{
-  const saved=JSON.parse(localStorage.getItem(key))
+  const saved=JSON.parse(privateData.storage.getItem(key))
   if(Array.isArray(saved?.log))data=saved
  }catch{}
- const persist=()=>{try{localStorage.setItem(key,JSON.stringify(data))}catch{say('专注记录保存失败，请检查存储空间')}}
+ const persist=()=>{try{privateData.storage.setItem(key,JSON.stringify(data))}catch{say('专注记录保存失败，请检查存储空间')}}
  const clock=ms=>[Math.floor(Math.ceil(ms/1000)/60),Math.ceil(ms/1000)%60].map(n=>String(n).padStart(2,'0')).join(':')
  const strip=btn('sun','今日工作台',()=>open(),'today-strip')
  const caption=el('strong'),stats=el('span','grow'),counter=el('b')
@@ -21,16 +21,16 @@ window.workday=(()=>{
   if(week)d.setDate(d.getDate()-(d.getDay()+6)%7)
   return d.getTime()
  }
- function focusTotals(from){
+ function focusTotals(from,until=Date.now()){
   const totals=new Map()
   for(const s of data.log){
-   const ms=s.end-Math.max(from,s.start)
+   const ms=Math.min(s.end,until)-Math.max(from,s.start)
    if(ms>0)totals.set(s.title,(totals.get(s.title)||0)+ms)
   }
   return [...totals].sort((a,b)=>b[1]-a[1])
  }
- const minutes=from=>Math.floor(focusTotals(from).reduce((sum,[,ms])=>sum+ms,0)/60000)
- const completed=from=>db.tasks.filter(t=>t.s===2&&t.completedAt>=from&&t.completedAt<=Date.now())
+ const minutes=(from,until)=>Math.floor(focusTotals(from,until).reduce((sum,[,ms])=>sum+ms,0)/60000)
+ const completed=(from,until=Date.now())=>db.tasks.filter(t=>t.s===2&&t.completedAt>=from&&t.completedAt<=until)
  const pending=()=>db.tasks.filter(t=>t.s===0&&t.day&&t.day<=dayKey(new Date())).sort((a,b)=>(a.day+(a.time||'99')).localeCompare(b.day+(b.time||'99')))
  let panel,body,selected,records=[],loading=false,failed=false,day,screen
  const left=()=>data.run?Math.max(0,data.run.rest-(data.run.since?Date.now()-data.run.since:0)):0
@@ -50,6 +50,8 @@ window.workday=(()=>{
   const run=data.run
   strip.hidden=!run&&tab!==0
   badge.hidden=!run
+  badge.dataset.running=run?.since?"yes":"no"
+  window.petLife?.sync()
   caption.textContent=run?(run.since?'专注中':'已暂停'):'今日'
   stats.textContent=run?run.title:pending().length+' 项待处理 · 已完成 '+completed(startOf()).length
   counter.textContent=run?clock(left()):'专注 '+minutes(startOf())+' 分钟'
@@ -196,32 +198,44 @@ window.workday=(()=>{
   }
  }
  const drafts=new Map()
- function report(id){
+ let currentReport=''
+ function report(id,prior=false){
   switchTo(id)
   if(loading){body.append(el('p','waiting','正在读取本机记录…'));return}
-  const weekly=id==='weekly',name=weekly?'周报':'日报',from=startOf(weekly),now=Date.now()
-  const range=weekly?dayKey(new Date(from))+' 至 '+day:day
-  const key=id+day,config=window.meetingAI?.savedModel()
-  const done=completed(from),todo=pending()
+  const weekly=id==='weekly',name=weekly?'周报':'日报'
+  const start=new Date(startOf(weekly)),now=prior?start.getTime()-1:Date.now()
+  if(prior)start.setDate(start.getDate()-7)
+  const from=start.getTime(),end=dayKey(new Date(now))
+  const range=weekly?dayKey(start)+' 至 '+end:end
+  const key=currentReport=id+range,config=window.meetingAI?.savedModel()
+  const done=completed(from,now),todo=prior?[]:pending()
   const notes=db.notes.filter(n=>n.updatedAt>=from&&n.updatedAt<=now&&(n.text||n.title)&&!n.workReport)
   const meetings=records.filter(m=>m.created>=from&&m.created<=now&&m.summary)
   const title=range+' 工作'+name
   const draft=drafts.get(key)||{notes:false,meetings:false}
   drafts.set(key,draft)
   function source(){
-   const lines=[title,'专注时间：'+minutes(from)+' 分钟']
+   const lines=[title,'专注时间：'+minutes(from,now)+' 分钟']
    function block(label,items){
     if(items.length)lines.push('',label,...items.map(s=>'• '+s))
    }
    block('已完成（'+done.length+'）',done.map(t=>dayKey(new Date(t.completedAt)).slice(5)+'  '+t.text))
-   block('专注明细',focusTotals(from).filter(([,ms])=>ms>=60000).map(([name,ms])=>name+' · '+Math.floor(ms/60000)+' 分钟'))
+   block('专注明细',focusTotals(from,now).filter(([,ms])=>ms>=60000).map(([name,ms])=>name+' · '+Math.floor(ms/60000)+' 分钟'))
    block('截至今天仍待处理',todo.map(t=>t.day.slice(5)+'  '+t.text))
    if(draft.notes)block('本期编辑的便签',notes.map(n=>[n.title,n.text].filter(Boolean).join(' · ')))
    if(draft.meetings)block('会议摘要',meetings.map(m=>(m.report?.title||m.name)+' · '+m.summary))
    return lines.join('\n')
   }
   const summary=el('div','work-summary')
-  summary.append(el('strong','grow',weekly?'本周工作周报':'今日工作日报'),el('small','',range))
+  if(weekly){
+   const switcher=el('div','report-weeks')
+   for(const [label,value] of [['上周',true],['本周',false]]){
+    const b=btn(null,label,()=>report(id,value),'',true)
+    b.setAttribute('aria-pressed',String(value===prior));switcher.append(b)
+   }
+   summary.append(switcher)
+  }else summary.append(el('strong','grow','今日工作日报'))
+  summary.append(el('small','',range))
   const editor=el('textarea','work-text')
   editor.setAttribute('aria-label','报告正文')
   const hint=el('div','work-hint'),info=el('div','work-info'),checks=el('div','work-checks'),actions=el('div','work-actions')
@@ -284,7 +298,7 @@ window.workday=(()=>{
    }catch(e){draft.notice=e.message||'生成失败，已保留草稿'}
    finally{
     draft.busy=false
-    if(panel?.open&&screen===id&&key===id+day)report(id)
+    if(panel?.open&&screen===id&&key===currentReport)report(id,prior)
    }
   },'work-primary',true)
   if(draft.busy){

@@ -16,7 +16,7 @@ const {_electron}=require('playwright-core'),fs=require('fs'),path=require('path
   m.setDefaultTimeout(3000)
   await m.waitForSelector('.pet-popup')
   await m.waitForTimeout(160)
-  assert.equal(await m.locator('.pet-popup button>svg:first-child').count(),9)
+  assert.equal(await m.locator('.pet-popup button>svg:first-child').count(),11)
   return m
  }
  async function choose(label){
@@ -57,4 +57,6 @@ const {_electron}=require('playwright-core'),fs=require('fs'),path=require('path
  console.log('PASS custom pet menu')
  }finally{await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().forEach(w=>w.destroy())).catch(()=>{});await app.close()}
 })().catch(e=>{console.error(e.message.slice(0,500));process.exitCode=1})
+
+
 

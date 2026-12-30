@@ -54,7 +54,7 @@ const shot=async n=>{await p.mouse.move(0,0);await p.waitForTimeout(350);await p
  await click('今日工作台')
  assert.equal(await p.textContent('.focus-clock'),left)
  await click('继续');await click('收起为桌宠')
- await p.waitForSelector('.folded .focus-badge')
+ await p.waitForSelector('.folded .pet[data-mood=focus] .focus-badge')
  await shot('pet')
  await p.evaluate(()=>desktop.control('expand'))
  await p.waitForSelector('.today-strip')

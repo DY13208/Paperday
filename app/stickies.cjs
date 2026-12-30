@@ -1,6 +1,6 @@
 const {app,BrowserWindow,ipcMain,screen}=require('electron')
 const fs=require('fs'),path=require('path')
-module.exports=function(main,fit,createGesture){
+module.exports=function(main,fit,createGesture,folded){
  const windows=new Map(),limit={width:264,height:215}
  const file=path.join(app.getPath('userData'),'paper-positions.json')
  let positions={},quitting=false
@@ -29,10 +29,13 @@ module.exports=function(main,fit,createGesture){
  ipcMain.on('paper-feedback',(event,id,text)=>{
   if(event.sender===main.webContents)windows.get(id)?.win.webContents.send('paper',{feedback:text})
  })
- function open(data){
+ function open(data,point){
   const b=main.getBounds(),a=screen.getDisplayMatching(b).workArea
   const offset=windows.size%7*26
   const p=positions[data.id]||{x:(b.x>=a.x+350?b.x-344:b.x+b.width+2)+offset,y:b.y+offset,width:340,height:338}
+  if(point?.id===data.id&&[point.x,point.y].every(Number.isFinite)){
+   p.x=Math.round(point.x-p.width/2);p.y=Math.round(point.y-20)
+  }
   const w=new BrowserWindow({...fit(p,false,limit),minWidth:limit.width,minHeight:limit.height,show:false,frame:false,transparent:true,hasShadow:false,maximizable:false,skipTaskbar:true,alwaysOnTop:!!p.top,icon:path.join(__dirname,'icon.png'),webPreferences:{preload:path.join(__dirname,'paper-preload.cjs'),sandbox:true}})
   const item={data,win:w,gesture:createGesture(w,limit,()=>false)}
   windows.set(data.id,item)
@@ -46,6 +49,7 @@ module.exports=function(main,fit,createGesture){
    w.showInactive()
   })
   w.on('close',()=>{
+   if(item.preview&&!main.isDestroyed())main.webContents.send('paper-return',false)
    remember(item)
    if(!quitting&&windows.delete(data.id))patch(item,{desk:false})
   })
@@ -57,7 +61,7 @@ module.exports=function(main,fit,createGesture){
   for(const item of windows.values()){remember(item);item.win.destroy()}
   windows.clear()
  })
- ipcMain.on('sync-notes',(event,notes,source)=>{
+ ipcMain.on('sync-notes',(event,notes,source,point)=>{
   if(quitting||event.sender!==main.webContents)return
   for(const [id,item] of windows){
    if(!notes.some(n=>n.id===id)){
@@ -67,7 +71,7 @@ module.exports=function(main,fit,createGesture){
   }
   for(const n of notes){
    const item=windows.get(n.id)
-   if(!item){open(n);continue}
+   if(!item){open(n,point);continue}
    const changed=item.data.night!==n.night||item.data.title!==n.title||item.data.text!==n.text||JSON.stringify(item.data.rich)!==JSON.stringify(n.rich)||item.data.color!==n.color||JSON.stringify(item.data.look)!==JSON.stringify(n.look)
    item.data=n
    if(changed&&item.ready&&source!==n.id)item.win.webContents.send('paper',n)
@@ -78,8 +82,22 @@ module.exports=function(main,fit,createGesture){
   if(!item)return
   const w=item.win
   if(action==='gesture'){
-   item.gesture(...value)
-   if(value[0]==='end')remember(item)
+   const [phase,x,y,drop]=value
+   item.gesture(phase,x,y)
+   if(phase==='move')item.start={x,y}
+   if(item.start){
+    const b=main.getBounds()
+    const inside=main.isVisible()&&!main.isMinimized()&&!folded()&&
+     x>b.x+32&&x<b.x+b.width-32&&y>b.y+32&&y<b.y+b.height-32
+    const ready=inside&&Math.hypot(x-item.start.x,y-item.start.y)>24
+    const preview=!!ready&&phase==='update'
+    if(preview!==!!item.preview){item.preview=preview;main.webContents.send('paper-return',preview)}
+    if(phase==='end'){
+     item.start=null
+     if(drop&&ready){w.close();return}
+    }
+   }
+   if(phase==='end')remember(item)
   }
   if(action==='fold'){roll(item);w.webContents.send('paper',{folded:!!item.fullHeight})}
   if(action==='convert')patch(item,{convert:true})

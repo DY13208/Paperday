@@ -1,5 +1,8 @@
 const {contextBridge,ipcRenderer}=require('electron')
 contextBridge.exposeInMainWorld('desktop',{
+ update:action=>ipcRenderer.invoke('paperday-update',action),
+ portable:(action,data)=>ipcRenderer.invoke('portable-backup',action,data),
+ dav:(action,data)=>ipcRenderer.invoke('paperday-dav',action,data),
  dailyCopy:value=>ipcRenderer.send('daily-copy',value),
  onBackupError:callback=>ipcRenderer.on('backup-error',callback),
  storage:(action,arg)=>ipcRenderer.invoke('storage-settings',action,arg),
@@ -7,7 +10,8 @@ contextBridge.exposeInMainWorld('desktop',{
  captureKey:key=>ipcRenderer.invoke('capture-key',key),
  onAssist:fn=>ipcRenderer.on('assist-event',(_,type,data)=>fn(type,data)),
  paperFeedback:(id,text)=>ipcRenderer.send('paper-feedback',id,text),
- syncNotes:(notes,source)=>ipcRenderer.send('sync-notes',notes,source),
+ syncNotes:(notes,source,point)=>ipcRenderer.send('sync-notes',notes,source,point),
+ onPaperReturn:fn=>ipcRenderer.on('paper-return',(_,on)=>fn(on)),
  onNote:fn=>{ipcRenderer.on('note-edit',(_,id,patch)=>fn(id,patch))},
  onRecordingBusy:fn=>{ipcRenderer.on('record-busy',()=>fn())},
  mini:data=>ipcRenderer.send('mini-state',data),
@@ -17,6 +21,7 @@ contextBridge.exposeInMainWorld('desktop',{
  saveMinutes:data=>ipcRenderer.invoke('minutes-save',data),
  meetingKey:(action,config,token)=>ipcRenderer.invoke('meeting-key',action,config,token),
  summarize:(config,text)=>ipcRenderer.invoke('meeting-model',config,text),
+ cancelAssistant:id=>ipcRenderer.send('assistant-cancel',id),
  stopAI:()=>ipcRenderer.send('meeting-stop'),
  capturePlatform:process.platform,
  screenList:()=>ipcRenderer.invoke('screen-list'),
@@ -28,6 +33,7 @@ contextBridge.exposeInMainWorld('desktop',{
  openPetMenu:dark=>ipcRenderer.send('pet-menu-open',dark),
  onPetAction:callback=>ipcRenderer.on('pet-action',(_,action)=>callback(action)),
  pets:{
+  importImage:(name,bytes,still)=>ipcRenderer.invoke('pets:importImage',name,bytes,still),
   listLocal:()=>ipcRenderer.invoke('pets:listLocal'),
   loadSprite:slug=>ipcRenderer.invoke('pets:loadSprite',slug),
   browseRemote:opts=>ipcRenderer.invoke('pets:browseRemote',opts),
@@ -37,3 +43,10 @@ contextBridge.exposeInMainWorld('desktop',{
  }
 })
 
+
+contextBridge.exposeInMainWorld('vaultBridge',{
+ record:(...args)=>ipcRenderer.sendSync('private-record',...args),
+ media:(...args)=>ipcRenderer.invoke('private-media',...args),
+ privacy:(...args)=>ipcRenderer.invoke('privacy',...args),
+ onPause:fn=>ipcRenderer.on('privacy-pause',fn)
+})
